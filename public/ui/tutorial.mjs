@@ -24,7 +24,7 @@ export const TUTORIAL_STEPS = [
   { target: 'joystick', pad: 4, side: 'right', title: 'Walk around',
     body: 'Drag the left pad to move. Drag the right side of the screen to look around.' },
   { target: 'plus', pad: 6, side: 'left', title: 'Plant your first idea',
-    body: 'Tap + to ready an acorn, face open grass, then tap anywhere to throw. Add a title, a short description and an open question.' },
+    body: 'Tap + to ready an acorn, face open ground, then tap anywhere to throw. Add a title, a short description and an open question.' },
   { target: 'menu', pad: 6, side: 'left-below', title: 'Open the Seed Catalog',
     body: 'Ideas from other islands live in the catalog. Open it from the menu at the top right.' },
   { target: 'landing', pad: 0, side: 'right-top', title: 'Adopt and plant',
@@ -32,7 +32,7 @@ export const TUTORIAL_STEPS = [
   { target: 'plant', pad: 0, side: 'left-above', title: 'Water and nourish', stages: true,
     body: 'A like waters a plant, a comment nourishes it. Each one adds time on the plant’s origin island.' },
   { target: 'bridge', pad: 0, side: 'below-right', title: 'Adopt, water, cross', final: true,
-    body: 'Adopt a seed from another island, water it, and that island’s bridge opens for you. Every like and comment adds time.' },
+    body: 'Adopt a seed from another island, water it, and that island’s portal opens for you. Every like and comment adds time.' },
 ];
 
 const MARGIN = 16;

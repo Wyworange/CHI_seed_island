@@ -98,7 +98,7 @@ export function createSeedForm({ onSubmit, onClose, contained = false }) {
       reset();
       adoption = adopted;
       shell.header.setIsland(island);
-      shell.header.setSubtitle(`Landed on open grass · ${islandUi(island).name}`);
+      shell.header.setSubtitle(`Landed on open ground · ${islandUi(island).name}`);
       fieldBox.hidden = Boolean(adoption);
       attach.hidden = Boolean(adoption);
       file.disabled = Boolean(adoption);

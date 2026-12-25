@@ -154,7 +154,7 @@ const scene = createScene(map, {
     element.dataset.bridgeIsland=currentIsland;
     showScenePrompt(element);
   },
-  onEdge() { showScenePrompt(createEdgePrompt('Use a bridge to leave the island.').element); },
+  onEdge() { showScenePrompt(createEdgePrompt('Walk through the portal to leave the island.').element); },
   onThrowRequest() {
     if (!live) { announce('Connecting to the garden…'); return false; }
     if (!workbenchMode && currentIsland !== state.home) { announce('Return home to plant a seed.'); return false; }
@@ -356,7 +356,7 @@ const tutorial = createTutorial({
   steps: TUTORIAL_STEPS.map((step, index) => index === 0 && !matchMedia('(pointer: coarse)').matches &&
     new URLSearchParams(location.search).get('preview') !== 'mobile-game'
     ? { ...step, body: 'Use WASD to move. Drag the scene or use the arrow keys to look around.' }
-    : index === 5 ? { ...step, body: 'Plant an adopted seed at home to open that island’s bridge for 48 hours. Walk across the branches to visit, and add time with likes and comments.' } : step),
+    : index === 5 ? { ...step, body: 'Plant an adopted seed at home to open the way to its island for 48 hours. Face that island at the portal, touch it, and the bridge rises under your feet. Likes and comments add time.' } : step),
   onDone: finishTutorial,
   onSkip: finishTutorial,
 });
@@ -480,7 +480,7 @@ async function travelToPlant(id) {
 
 function findBridge(destination) {
   closeWorld();
-  if (scene.faceBridge(destination)) announce('Follow the branches to the bridge and walk across.');
+  if (scene.faceBridge(destination)) announce('This portal leads to ' + islandName(destination) + '. Touch it, then walk on.');
 }
 
 function islandPlantRows(island) {

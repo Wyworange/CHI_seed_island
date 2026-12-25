@@ -1,5 +1,5 @@
-import { islandScale } from '../islands.mjs';
-import { canPlantOnIsland, islandModel } from './navigation.mjs';
+import { islands, islandScale } from '../islands.mjs';
+import { islandModel } from './navigation.mjs';
 
 export const examplePlantId = island => 'dec0de00-0000-4000-8000-00000000000' + island;
 export const sceneryPlantId = (island, index) =>
@@ -9,81 +9,44 @@ export const supplementalPlantId = (island, index) =>
 
 export const isExamplePlant = id => /^dec0de0[012]-0000-4000-8000-\d{12}$/.test(id);
 
+const eyeHeight = 1.05, spacing = 2.4;
+const samples = [7, 5, 3]; // example ideas already growing on each island
+
+/* A place to stand and see a plant whole, about three steps back. */
+function viewOf(model, x, z) {
+  const ground = model.queryIsland(x, z, 0).height;
+  for (const distance of [3.4, 2.9, 2.4]) {
+    for (let step = 0; step < 16; step++) {
+      const angle = Math.ceil(step / 2) * (step % 2 ? 1 : -1) * Math.PI / 8;
+      const viewX = x + Math.sin(angle) * distance, viewZ = z + Math.cos(angle) * distance;
+      const view = model.queryIsland(viewX, viewZ);
+      if (!view.walkable || Math.abs(view.height - ground) > .9) continue;
+      const eye = view.height + eyeHeight, dx = x - viewX, dy = ground + .5 - eye, dz = z - viewZ;
+      const length = Math.hypot(dx, dy, dz);
+      if (model.rayDistance([viewX, eye, viewZ], [dx / length, dy / length, dz / length], length) < length - .3) continue;
+      return { x: viewX, z: viewZ, feet: view.height, yaw: Math.atan2(dx, -dz), pitch: Math.atan2(ground + 1.18 - eye, distance) };
+    }
+  }
+  return null;
+}
+
+const point = (x, z, view) => ({ x: x / islandScale, z: z / islandScale, ...(view && { view }) });
+
 export function sceneryPlantPoints(island) {
-  const model = islandModel(island);
-  const points = [];
-  model.group.traverse(node => {
-    const tree = node.userData.lifecycleTree;
-    if (!tree) return;
-    const [x, z] = model.localToIsland(tree.x, tree.z);
-    points.push({x: x / islandScale, z: z / islandScale});
-  });
-  return points;
+  const spots = islandModel(island).openSpots(spacing), count = samples[island];
+  // Spread them over the whole island instead of taking the first few.
+  return Array.from({ length: count }, (_, index) => point(...spots[Math.floor((index + .5) * spots.length / count)]));
 }
 
 export function specimenPoint(id, occupied = []) {
-  const model = islandModel(id);
-  const spawn = model.spawn();
-  const treeRoots=[];
-  model.group.traverse(node=>{
-    const tree=node.userData.lifecycleTree;
-    if(tree)treeRoots.push(model.localToIsland(tree.x,tree.z));
-  });
-  function inspectFrom(x, z, viewX, viewZ) {
-    if (occupied.some(point => Math.hypot(x - point.x * islandScale, z - point.z * islandScale) < 1.25)) return null;
-    if (!canPlantOnIsland(id, x, z) || !canPlantOnIsland(id, viewX, viewZ)) return null;
-    if(treeRoots.some(([tx,tz])=>{
-      const dx=x-viewX,dz=z-viewZ;
-      const t=Math.max(0,Math.min(1,((tx-viewX)*dx+(tz-viewZ)*dz)/(dx*dx+dz*dz)));
-      return Math.hypot(tx-x,tz-z)<.9 || Math.hypot(tx-viewX-dx*t,tz-viewZ-dz*t)<.40;
-    }))return null;
-    const nav = model.queryIsland(x, z);
-    const view = model.queryIsland(viewX, viewZ);
-    if (model.blocksMovement(x, z, x, z, nav.height, .2, 1.6) ||
-        model.blocksMovement(viewX, viewZ, viewX, viewZ, view.height, .15, 1.12)) return null;
-    const eye = view.height + 1.05;
-    for (let step = 1; step < 20; step++) {
-      const t = step / 20;
-      const px = viewX + (x - viewX) * t;
-      const pz = viewZ + (z - viewZ) * t;
-      const py = eye + (nav.height + .035 - eye) * t;
-      const sample = model.queryIsland(px, pz, 0);
-      if (sample.blockedBy || py < sample.height || model.blocksMovement(px,pz,px,pz,py,.06,.10,0)) return null;
-    }
-    return {
-      x: x / islandScale, z: z / islandScale,
-      view: {
-        x: viewX, z: viewZ, feet: view.height, yaw: Math.atan2(x - viewX, viewZ - z),
-        pitch: Math.atan2(nav.height + 1.18 - eye, Math.hypot(x - viewX, z - viewZ))
-      }
-    };
-  }
-  if (id === 1) {
-    const [x, z] = model.localToIsland(2.5, 3.35);
-    // Use the open meadow for the willow so even the seed can be inspected.
-    for (const [vx, vz] of [[4.55, 4.3], [4.7, 4.1], [.25, 4.33], [3.95, 4.35], [4.95, 3.1]]) {
-      const result = inspectFrom(x, z, ...model.localToIsland(vx, vz));
-      if (result) return result;
-    }
-  }
-  for (const distance of [2, 2.7, 3.4, 4.2, 5]) {
-    for (const angle of [.58, -.58, .95, -.95, 1.4, -1.4, 2, -2, Math.PI]) {
-      const yaw = spawn.yaw + angle;
-      const x = spawn.x + Math.sin(yaw) * distance;
-      const z = spawn.z - Math.cos(yaw) * distance;
-      for (const viewDistance of [2.85, 2.5, 2.1]) {
-        for (const offset of [0, .9, -.9, 1.8, -1.8, Math.PI]) {
-          const result = inspectFrom(x, z, x - Math.sin(yaw + offset) * viewDistance, z + Math.cos(yaw + offset) * viewDistance);
-          if (result) return result;
-        }
-      }
-    }
-  }
-  for (let z = -8; z <= 8; z += .5) {
-    for (let x = -8; x <= 8; x += .5) {
-      const result = inspectFrom(x, z, x, z + 2.1) ?? inspectFrom(x, z, x + 2.1, z);
-      if (result) return result;
-    }
+  if (!islands.some(island => island.id === id)) return null;
+  const model = islandModel(id), spawn = model.spawn();
+  const near = ([x, z]) => Math.abs(Math.hypot(x - spawn.x, z - spawn.z) - 3.6) + Math.abs(model.queryIsland(x, z, 0).height) * .8;
+  const spots = model.openSpots(1).toSorted((a, b) => near(a) - near(b));
+  for (const [x, z] of spots) {
+    if (occupied.some(plant => Math.hypot(x - plant.x * islandScale, z - plant.z * islandScale) < 1.9)) continue;
+    const view = viewOf(model, x, z);
+    if (view) return point(x, z, view);
   }
   return null;
 }

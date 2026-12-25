@@ -6,10 +6,10 @@ import { createWorldLabel, createWorldLegend } from './ui/world-labels.mjs';
 
 export function createWorld(canvas, artwork, homeButton, enterHome, islandRenderer=null) {
   const ctx=canvas.getContext('2d');
-  let islands=[],bridges=[],home=0,yaw=.25,pitch=.55,drag=null,targets=[];
+  let islands=[],bridges=[],home=0,yaw=0,pitch=.50,drag=null,targets=[];
 
   const labels = new Map();
-  canvas.after(createWorldLegend().element);
+  canvas.after(createWorldLegend({bridges:!islandRenderer}).element);
 
   function updateLabels(state) {
     for (const island of islands) {
@@ -42,24 +42,28 @@ export function createWorld(canvas, artwork, homeButton, enterHome, islandRender
     const ratio=Math.min(devicePixelRatio||1,2);
     canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
     ctx.setTransform(ratio,0,0,ratio,0,0);
-    const scale=Math.min(width/8,height/5.6);
+    // While a sign-in panel covers the left side, the islands sit in the open part of the picture.
+    const panel=home===null?[...document.querySelectorAll('.ui-onboard__panel')].find(item=>item.offsetParent)?.getBoundingClientRect().right??0:0;
+    const inset=panel<width*.72?panel:0, middle=inset+(width-inset)/2;
+    const scale=islandRenderer?Math.min((width-inset)/6.6,height/4.4):Math.min(width/8,height/5.6);
     if(islandRenderer){
       ctx.clearRect(0,0,width,height);
-      islandRenderer.world(canvas,{width,height,yaw,pitch,scale},artwork);
+      islandRenderer.world(canvas,{width,height,yaw,pitch,scale,middle},artwork);
     }else{
       const sky=ctx.createLinearGradient(0,0,width,height);
       sky.addColorStop(0,'#182d3c');sky.addColorStop(1,'#355964');
       ctx.fillStyle=sky;ctx.fillRect(0,0,width,height);
     }
     const rotate=({x,y,z})=>({x:x*Math.cos(yaw)-z*Math.sin(yaw),y,z:x*Math.sin(yaw)+z*Math.cos(yaw)});
-    const project=({x,y,z})=>[width/2+x*scale,height*.53+(z*Math.sin(pitch)-y*Math.cos(pitch))*scale];
+    const project=({x,y,z})=>[middle+x*scale,height*.53+(z*Math.sin(pitch)-y*Math.cos(pitch))*scale];
     const items=islands.map(island=>({...island,position:rotate(island)})).sort((a,b)=>a.position.z-b.position.z);
     const path=(points,color)=>{
       ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
       ctx.closePath();ctx.fillStyle=color;ctx.fill();
     };
     const oaks=new Map();
-    for(const bridge of bridges){
+    // Between the 3D islands there is no bridge until someone walks through a portal, so the map shows open water.
+    for(const bridge of islandRenderer?[]:bridges){
       const from=bridge.ends?.[0].island??home;
       const start=items.find(item=>item.id===from),end=items.find(item=>item.id===bridge.destination);
       if(!start||!end)continue;

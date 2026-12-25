@@ -1,5 +1,6 @@
 import { islands, islandScale, islandSpacing } from './islands.mjs';
 import { islandModel } from './island-kit/navigation.mjs';
+import { STAGE, pathHeight } from './island-kit/world/layout.js';
 
 export const plots = [
   [-2.13, 1.7], [-3.10, .55], [-1.08, 2.72], [1.10, 2.72],
@@ -58,16 +59,9 @@ export function bridgePath(bridge, currentIsland, useKit=true) {
     const y=(location.y-origin.y)*islandSpacing;
     if(useKit){
       const model=islandModel(island);
-      const landing=model.landingFor(ends[1-index].island);
-      const [wx,wy,wz]=landing.world;
-      if(bridge.permanent){
-        const point={x:wx-origin.x*islandSpacing,z:wz-origin.z*islandSpacing,y:wy-origin.y*islandSpacing+.04};
-        return {island,...point,tree:point};
-      }
-      const treeX=x*islandScale,treeZ=z*islandScale;
-      const ground=model.queryIsland(treeX,treeZ,0).height;
-      return {island,x:wx-origin.x*islandSpacing,z:wz-origin.z*islandSpacing,y:wy-origin.y*islandSpacing+.04,
-        tree:{x:offsetX+treeX,y:y+ground,z:offsetZ+treeZ}};
+      // Every bridge runs from the middle of one portal stage to the middle of the other.
+      const point={x:offsetX+model.gate.x,z:offsetZ+model.gate.z,y:y+model.gate.y};
+      return {island,...point,tree:point};
     }
     let distance=0;
     while(onIsland((distance+.05)*dx*sign,(distance+.05)*dz*sign,bridgeHalfWidth+.15))distance+=.05;
@@ -78,8 +72,11 @@ export function bridgePath(bridge, currentIsland, useKit=true) {
   const length = Math.hypot(end.x-start.x,end.z-start.z);
   const alongX=(end.x-start.x)/length, alongZ=(end.z-start.z)/length;
   return {
-    endpoints,length,
+    endpoints,length,portals:useKit,
     point(distance,offset=0) {
+      if (useKit) return [start.x+alongX*distance-alongZ*offset,
+        pathHeight(start.y/islandScale,end.y/islandScale,Math.max(0,Math.min(1,distance/length)))*islandScale,
+        start.z+alongZ*distance+alongX*offset];
       const t=distance/length;
       const approach=bridge.permanent?Math.min(5/length,.25):0;
       const ramp=Math.max(0,Math.min(1,(t-approach)/(1-2*approach)));
@@ -95,7 +92,11 @@ export function bridgePath(bridge, currentIsland, useKit=true) {
   };
 }
 
+export const stageRadius = STAGE*islandScale;
+export const gateHalfWidth = .80*islandScale;
+
 export function bridgeAirSpan(path, currentIsland, useKit) {
+  if (path.portals) return {start:stageRadius,end:path.length-stageRadius,handoff:path.length*.5};
   const origin = islands.find(island => island.id === currentIsland);
   const mid = path.length / 2;
   const shore = (end, index) => {
@@ -133,33 +134,11 @@ export function bridgeSpeedFactor(distance, {start,end}) {
   return 1+.35*t*t*(3-2*t);
 }
 
-export function bridgeGateDistance(path, index, currentIsland, useKit) {
-  const outward = index === 0 ? 1 : -1;
+/* A portal stands in the middle of its stage, so the path starts right at the gate.
+   Without the 3D renderer the flat fallback keeps its gate just past the island's edge. */
+export function bridgeGateDistance(path, index) {
   const anchor = index === 0 ? 0 : path.length;
-  let shore = 0;
-  if (useKit) {
-    const origin = islands.find(item => item.id === currentIsland);
-    const island = islands.find(item => item.id === path.endpoints[index].island);
-    const model = islandModel(island.id);
-    const border = model.boundary().map(point => {
-      const [x,z] = model.localToIsland(...point);
-      return path.locate(x+(island.x-origin.x)*islandSpacing,z+(island.z-origin.z)*islandSpacing);
-    });
-    // Clip the island outline to the whole deck strip plus room for a player.
-    // A shoreline measured only in the centre can leave land beside the gate.
-    const edge = bridgeHalfWidth+.16;
-    const include = distance => { shore = Math.max(shore,(distance-anchor)*outward); };
-    for (const [i,a] of border.entries()) {
-      const b = border[(i+1)%border.length];
-      if (Math.abs(a.offset)<=edge) include(a.distance);
-      if (a.offset===b.offset) continue;
-      for (const limit of [-edge,edge]) {
-        const t = (limit-a.offset)/(b.offset-a.offset);
-        if (t>0&&t<1) include(a.distance+(b.distance-a.distance)*t);
-      }
-    }
-  }
-  return anchor+outward*Math.min(path.length*.5-1,shore+.46);
+  return path.portals ? anchor : anchor+(index===0?1:-1)*Math.min(path.length*.5-1,.46);
 }
 
 function boughCrown(distance, length) {
@@ -167,6 +146,7 @@ function boughCrown(distance, length) {
 }
 
 export function bridgeSurfaceHeight(path,distance,offset) {
+  if (path.portals) return path.point(distance)[1];
   const crossSection = Math.sqrt(Math.max(0,1-(offset/boughRadius)**2));
   return path.point(distance)[1]+boughCrown(distance,path.length)-boughRadius*boughOval*(1-crossSection);
 }

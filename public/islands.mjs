@@ -1,18 +1,19 @@
+// Positions put all three islands in one sea; y is the height of the island's main ground above it.
 export const islands = [
   {
     id: 0, name: 'Health & Wellbeing', model: 'spiral',
     description: 'Mental health, stress, wellbeing, social connection',
-    x: -2.1, y: .25, z: .35, color: '#a5b76e'
+    x: -16.5/9, y: .62/9, z: 4/9, color: '#f58f86'
   },
   {
     id: 1, name: 'Sustainability', model: 'verdant',
     description: 'Environment, sustainable behaviors, communities',
-    x: .1, y: .85, z: -1.55, color: '#8ab692'
+    x: 4.2/9, y: 4.6/9, z: -16/9, color: '#4fc4a4'
   },
   {
     id: 2, name: 'Games & Play', model: 'pinwheel',
     description: 'Playful interaction, gamification, collaborative experiences',
-    x: 2.05, y: -.15, z: .95, color: '#bfbb77'
+    x: 17/9, y: .75/9, z: 6.5/9, color: '#4f58ee'
   }
 ];
 

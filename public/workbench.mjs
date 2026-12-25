@@ -98,9 +98,7 @@ export function installWorkbench({ jump, focusSpecimen, setLocked, resetProgress
   row(stats);
   const url = new URL(location.href);
   const links = [
-    ['Default light', '/workbench?mood=off' + (url.searchParams.get('preview') === 'mobile-game' ? '&preview=mobile-game' : '')],
-    ['Clear Noon', '/workbench?mood=noon' + (url.searchParams.get('preview') === 'mobile-game' ? '&preview=mobile-game' : '')],
-    ['Phone layout', '/workbench?preview=mobile' + (url.searchParams.get('mood') === 'noon' ? '&mood=noon' : '')],
+    ['Phone layout', '/workbench?preview=mobile'],
     ['Island Studio', '/studios'],
     ['UI gallery', '/ui/preview.html'],
     ['Lighting gallery', '/ui/mood-preview.html'],

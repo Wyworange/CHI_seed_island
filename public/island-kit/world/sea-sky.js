@@ -1,0 +1,68 @@
+/* The sea all three islands share, and the sky above it */
+import * as THREE from '../three.module.min.js';
+import {PLACES} from './layout.js';
+import {U,SEA,rng} from './paint.js';
+const C=h=>new THREE.Color(h);
+/* ---------- Sea ---------- */
+function shoreTexture(lands){ // distance to every shore, so foam and shallows follow the coast
+  const S=400,W=72,d=new Float32Array(S*S).fill(1e3),k=S/W;
+  const cv=document.createElement('canvas');cv.width=cv.height=S;const c2=cv.getContext('2d',{willReadFrequently:true});c2.fillStyle='#fff';
+  for(const [id,R] of Object.entries(lands)){const p=PLACES[id],sea=-p.pos[1];c2.setTransform(k*Math.cos(p.rot),-k*Math.sin(p.rot),k*Math.sin(p.rot),k*Math.cos(p.rot),(p.pos[0]+W/2)*k,(p.pos[2]+W/2)*k);for(const [x,z,w,e,y0,y1] of R)if(y0<sea&&y1>sea)c2.fillRect(x-w/2,z-e/2,w,e)}
+  const im=c2.getImageData(0,0,S,S).data;for(let i=0;i<S*S;i++)if(im[i*4]>127)d[i]=0;
+  const rel=(i,j,w)=>{if(d[j]+w<d[i])d[i]=d[j]+w};
+  for(let y=1;y<S;y++)for(let X=1;X<S-1;X++){const i=y*S+X;rel(i,i-1,1);rel(i,i-S,1);rel(i,i-S-1,1.414);rel(i,i-S+1,1.414)}
+  for(let y=S-2;y>=0;y--)for(let X=S-2;X>0;X--){const i=y*S+X;rel(i,i+1,1);rel(i,i+S,1);rel(i,i+S+1,1.414);rel(i,i+S-1,1.414)}
+  const o=new Uint8Array(S*S*4);for(let i=0;i<S*S;i++){const v=Math.min(255,d[i]/k*32);o[i*4]=v;o[i*4+3]=255}
+  const t=new THREE.DataTexture(o,S,S);t.magFilter=t.minFilter=THREE.LinearFilter;t.needsUpdate=true;return t;
+}
+export function sea(root,lands){
+  const g=new THREE.PlaneGeometry(400,400);g.rotateX(-Math.PI/2);
+  const floor=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:U,vertexShader:'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+    fragmentShader:`varying vec3 w;uniform vec3 uFog;uniform float uFogD;${SEA}void main(){vec3 d,s;seaAt(w.xz,d,s);float f=length(w-cameraPosition);gl_FragColor=vec4(mix(d,uFog,1.-exp(-pow(f*uFogD,2.))),1.);
+    #include <colorspace_fragment>
+    }`}));floor.position.y=-15;root.add(floor);
+  const top=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:{...U,uShore:{value:shoreTexture(lands)}},transparent:true,depthWrite:false,
+    vertexShader:'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+    fragmentShader:`varying vec3 w;uniform vec3 uFog;uniform float uFogD,uTime;uniform sampler2D uShore;${SEA}
+    void main(){vec3 dp,sh;seaAt(w.xz,dp,sh);vec2 p=w.xz,uv=p/72.+.5;float in01=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
+    float d=mix(8.,texture2D(uShore,clamp(uv,0.,1.)).r*8.,in01),t=uTime;
+    vec2 q=p+vec2(vn(p*.5+t*.12),vn(p*.5-t*.1+9.))*1.2;float d2=d+(vn(p*.9+t*.05)-.5)*1.1;
+    vec3 c=mix(sh,dp,smoothstep(.2,1.3,d2)*.34+smoothstep(1.7,2.3,d2)*.3+smoothstep(3.3,4.2,d2)*.36);   // stepped, painted shallows
+    float a=mix(.16,.62,smoothstep(0.,5.,d2));
+    float patchy=vn(q*.16+3.);c=mix(c,sh,smoothstep(.55,.62,patchy)*.16);c=mix(c,dp*.86,smoothstep(.44,.38,patchy)*.16);
+    vec2 r=vec2(q.x*.9,q.y*3.);float dash=vn(r*1.25+t*.1);float gate=vn(p*.14+t*.03);
+    float fleck=smoothstep(.84,.87,dash)*smoothstep(.56,.64,gate)*(1.-smoothstep(38.,75.,length(w-cameraPosition)));
+    float e=d+(vn(p*2.6+t*.25)-.5)*.34;
+    float foam=smoothstep(.20,.13,e)+ .75*smoothstep(.07,.03,abs(e-.62-.10*sin(t*.55)))*smoothstep(.36,.5,vn(p*1.4-t*.08));
+    float ww=clamp(max(foam,fleck*.85),0.,1.);
+    vec3 v=normalize(cameraPosition-w);float fr=pow(1.-max(0.,v.y),4.);c=mix(c,uFog,fr*.45);a=mix(a,1.,fr*.6);
+    c=mix(c,vec3(.95,1.,.98)*mix(vec3(1.),vec3(.20,.32,.52),uNightS),ww);a=max(a,ww*.92);
+    float f=length(w-cameraPosition),k=1.-exp(-pow(f*uFogD,2.));gl_FragColor=vec4(mix(c,uFog,k),max(a,k));
+    #include <colorspace_fragment>
+    }`}));top.renderOrder=2;root.add(top);
+}
+
+/* ---------- Sky and brushed clouds ---------- */
+export const SKY={uA:{value:C('#2f78c0')},uB:{value:C('#9fd0e6')},uC:{value:C('#e6f3f0')}};
+function cloudTexture(seed){
+  const r=rng(seed),c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d');
+  const blobs=[];const n=5+(r()*3|0);for(let i=0;i<n;i++){const t=(i+.5)/n,h=Math.sin(t*Math.PI)**.8*(.55+r()*.45);blobs.push([150+t*724,400,h*300])}
+  const dab=(px,py,s,rot,l)=>{x.save();x.translate(px,py);x.rotate(rot);const g=x.createLinearGradient(0,-s*.6,0,s*.6);const a=l>.5?'255,252,240':'222,231,240',b=l>.5?'226,232,236':'150,176,206';g.addColorStop(0,`rgba(${a},1)`);g.addColorStop(1,`rgba(${b},.96)`);x.fillStyle=g;const w=s*(.8+r()*.5),h=s*(.62+r()*.3);x.beginPath();x.roundRect(-w/2,-h/2,w,h,s*(.14+r()*.22));x.fill();x.restore()};
+  for(let pass=0;pass<3;pass++)for(const [bx,by,h] of blobs)for(let k=0;k<24;k++){const u=r(),py=by-h*(u*(pass===2?.35:1)+(pass===2?.62:0)),w=190*(1-.45*u);dab(bx+(r()-.5)*w*1.5,py,40+r()*70*(1-u*.25),(r()-.5)*1.1,pass===0?.2:pass===1?(u>.45?.8:.3):.9)}
+  x.globalCompositeOperation='destination-out';for(let i=0;i<34;i++){const y=398+r()*114,w=200+r()*620;x.globalAlpha=.55+r()*.45;x.fillRect(r()*1024-w/2,y,w,5+r()*24)}
+  x.globalAlpha=1;x.fillRect(0,470,1024,60);x.globalCompositeOperation='source-over';
+  x.globalAlpha=.9;for(let i=0;i<5;i++){x.fillStyle='rgba(236,242,244,.75)';const w=120+r()*260;x.beginPath();x.roundRect(100+r()*560,392+r()*66,w,8+r()*10,6);x.fill()}
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=true;return t;
+}
+export const cloudTint={value:C('#ffffff')};
+export function sky(root){
+  const s=new THREE.Mesh(new THREE.SphereGeometry(180,32,20),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{...SKY},
+    vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec3 d;uniform vec3 uA,uB,uC;void main(){float h=normalize(d).y;vec3 c=mix(uC,uB,smoothstep(.0,.16,h));c=mix(c,uA,smoothstep(.12,.62,h));gl_FragColor=vec4(c,1.);
+    #include <colorspace_fragment>
+    }`}));s.renderOrder=-2;root.add(s);
+  const g=new THREE.Group();root.add(g);const tx=[4,19,42].map(cloudTexture),r=rng(6);
+  for(let i=0;i<15;i++){const a=i/15*2*Math.PI+r()*.25,R=112+r()*24,w=44+r()*34,m=new THREE.Mesh(new THREE.PlaneGeometry(w,w/2),new THREE.MeshBasicMaterial({map:tx[i%3],transparent:true,depthWrite:false,fog:false}));
+    m.material.color=cloudTint.value;m.position.set(Math.sin(a)*R,w*.17+r()*13,-Math.cos(a)*R);m.lookAt(0,m.position.y,0);if(r()<.5)m.scale.x=-1,m.material.side=THREE.DoubleSide;m.renderOrder=-1;g.add(m)}
+  return g;
+}

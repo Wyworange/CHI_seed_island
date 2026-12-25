@@ -1,0 +1,31 @@
+# World redesign
+
+This portfolio version replaces the look of the three islands, the bridges and the idea plants. The game rules, accounts, garden data and UI are the team's.
+
+## Rules
+- Unrealistic on purpose. Three islands, three worlds, in one sea. No island is the main one: each has its own high point.
+- Everything starts as a box: stacked, then cut. Hollow where it can be.
+- No ordinary trees. Only planted ideas grow, and only they glow, in part: the inside of a crown, the tips of young leaves, a stretch of trunk.
+- The game is first person. Nobody is drawn. `PERSON` in `world/layout.js` (eye 1.05, body 1.12 game units) is the measure for steps, openings and headroom. A mature plant is about three visitors tall.
+
+## Portals and bridges
+- One portal per island. It turns to the island the visitor looks at and takes on that island's colour.
+- With access: touch it (tap, or walk into it), a ring of light, then rolling waves, then it opens.
+- Without access: the existing "Bridge locked" prompt. The portal does not react.
+- Bridges are not permanent. Stones rise under the feet of someone who walked through a portal and sink behind them. This replaces the permanent bridges described in `context.md`.
+
+## Files (`public/island-kit/world/`)
+| File | Holds |
+| --- | --- |
+| `layout.js` | island positions, portal stages, the human measure |
+| `blocks.js` | cutting and stacking blocks; also records what is solid |
+| `worlds.js` | the three islands |
+| `energy.js` | idea plants, four stages, one outline per origin island |
+| `portal.js` | portals and rising stones |
+| `paint.js`, `sea-sky.js` | colours, light, sea, sky |
+| `nav.js` | walking and planting. Only ground one can reach and return from is open |
+
+`navigation.mjs`, `render.mjs` and `planted-trees.mjs` connect this to the game. Shadows are drawn once per island or plant change, not every frame. Ideas planted on the old islands keep their saved place and are shown at the nearest open ground.
+
+## Credits
+The original island models in `public/island-kit/source/` are by Ray Liu and are unchanged. Island Studio still shows them.

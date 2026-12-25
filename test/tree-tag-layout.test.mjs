@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { islandScale } from '../public/islands.mjs';
-import { islandModel } from '../public/island-kit/navigation.mjs';
+import { specimenPoint } from '../public/island-kit/specimen-points.mjs';
 import { createScene } from '../public/scene.mjs';
 
 test('an automatic tree tag leaves the View idea card clear', () => {
@@ -47,15 +46,13 @@ test('an automatic tree tag leaves the View idea card clear', () => {
       islandRenderer: {
         nativePlants: true,
         setBridgeFaces() {}, player() {},
-        plantedStage: () => 'seed',
+        plantedStage: () => 'sprout',
         plantIsOccluded: () => false, tagIsOccluded: () => false,
       },
     });
-    scene.update([{id: 'fixture', x: 0, z: -2/islandScale, growth: 0, originalIsland: 1}], 0);
-    const model = islandModel(0);
-    const feet = model.queryIsland(0, 0, 0).height;
-    const seedHeight = model.queryIsland(0, -2, 0).height + .05;
-    scene.arrive({x: 0, z: 0, feet, yaw: 0, pitch: Math.atan2(seedHeight - feet - 1.05, 2)});
+    const {x, z, view} = specimenPoint(0);
+    scene.update([{id: 'fixture', x, z, growth: 1, originalIsland: 1}], 0);
+    scene.arrive({...view, pitch: -.25});
     frame();
     assert.equal(tags.length, 1);
     assert.equal(tags[0].hidden, false);

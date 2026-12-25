@@ -1,9 +1,11 @@
 import { islands, islandScale, islandLandmarks, islandSpacing } from './islands.mjs';
-import { onIsland, canPlant, plantStage, tileWidth, tileDepth, bridgePath, bridgeAirSpan, bridgeGateDistance, bridgeSpeedFactor, bridgeSurfaceHeight, bridgeHalfWidth, oakTreeHeightScale, traceOakConnection } from './plots.mjs';
-import { islandModel, canPlantOnIsland } from './island-kit/navigation.mjs';
+import { onIsland, canPlant, plantStage, tileWidth, tileDepth, bridgePath, bridgeAirSpan, bridgeGateDistance, bridgeSpeedFactor, bridgeSurfaceHeight, bridgeHalfWidth, gateHalfWidth, oakTreeHeightScale, traceOakConnection } from './plots.mjs';
+import { islandModel, canPlantOnIsland, settlePlants } from './island-kit/navigation.mjs';
+import { plantTop } from './island-kit/planted-trees.mjs';
 import { paintIslandSeed } from './island-kit/seed-art.mjs';
 import { displayOriginIslands, islandIconOutlines } from './island-kit/island-icons.mjs';
-import { gatePostOffset, gatePostRadius } from './island-kit/bridge-gates.mjs';
+
+const gatePostOffset = .60, gatePostRadius = .105; // the flat fallback gate
 
 // Outline marks for the dark labels above neighboring islands.
 const islandLabelColors = ['#ff947b','#75dcae','#9aafff'];
@@ -16,7 +18,6 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
   let spawn={x:0,z:3.65,yaw:0,pitch:-.15,feet:0};
   let {x,z,yaw,pitch}=spawn;
   let feet=0, verticalSpeed=0, grounded=true, eye=1.05;
-  let standingOnObject=false;
   let supportedPose=null;
   let arrivalFrom=null, bridgeCamera=false, nextCrossAttempt=0;
   const eyeHeight=1.05, bodyHeight=1.12, radius=.13;
@@ -89,6 +90,8 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
   let bridges=[], bridgeFaces=[], visiblePlants=[], nextBridgeNotice=0, fallLimit=-8;
   let fallbackGateFaces=[];
   let displayGates=[];
+  // The island's portal: which island it faces, the last touch, and whether the visitor has walked through it.
+  const portal={to:null,touched:false,touchedFor:0,touch:null,passage:null,asked:false};
   const bridgeTrees = new Map();
   let origin, seed = 417;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -282,15 +285,16 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
       const dy=(previous.y-current.y)*islandSpacing;
       feet+=dy;
       eye+=dy;
-      standingOnObject=false;
+      
     }
     if(islandRenderer){
       model=islandModel(id);
+      Object.assign(portal,{to:arrivalFrom,touched:arrivalFrom!==null,touchedFor:9,touch:null,passage:null,asked:false});
       spawn=model.spawn();
       spawn.feet=model.queryIsland(spawn.x,spawn.z).height;
       if(arrivalFrom===null){
         ({x,z,yaw,pitch,feet}=spawn);
-        verticalSpeed=0;grounded=true;standingOnObject=false;eye=feet+eyeHeight;bridgeCamera=false;
+        verticalSpeed=0;grounded=true;eye=feet+eyeHeight;bridgeCamera=false;
       }
     }
     distantFaces=[];distantLabels=[];
@@ -302,7 +306,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
       origin=[(island.x-current.x)*islandSpacing,(island.y-current.y)*islandSpacing,(island.z-current.z)*islandSpacing];
       const rim=[...outline].reverse().map(([x,z])=>[x*tileWidth,0,z*tileDepth]);
       if(islandRenderer){
-        distantLabels.push({id:island.id,name:island.name,position:[origin[0],origin[1]+3.85*islandScale,origin[2]],center:[...origin]});
+        distantLabels.push({id:island.id,name:island.name,position:[origin[0],origin[1]+9*islandScale,origin[2]],center:[...origin]});
         continue;
       }
       face([...rim].reverse(),island.color,1,null,-1,distantFaces);
@@ -401,7 +405,26 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
     for(const gate of displayGates)drawFallbackGate({path:gate.path,gate,destination:gate.destination});
   }
 
+  // With the 3D islands a bridge is only a path between two portals; the renderer raises its stones underfoot.
+  function linkPortals(next) {
+    bridgeTrees.clear();
+    const opened=bridges.find(bridge=>bridge.gate&&bridge.destination===portal.to)?.gate.opening??0;
+    bridges=next.flatMap(bridge=>{
+      const path=bridge.ends?.some(end=>end.island===currentIsland)?bridgePath(bridge,currentIsland,true):null;
+      if(!path)return [];
+      const index=path.endpoints.findIndex(end=>end.island===currentIsland), destination=path.endpoints[1-index].island;
+      const {x:gx,y:gy,z:gz}=path.endpoints[index];
+      const gate={distance:bridgeGateDistance(path,index),outward:index===0?1:-1,height:gy,center:[gx,gy,gz],
+        opening:destination===arrivalFrom?1:destination===portal.to?opened:0};
+      return [{...bridge,destination,path,air:bridgeAirSpan(path,currentIsland,true),gate}];
+    });
+    if(!bridges.some(bridge=>bridge.destination===portal.to))portal.to=bridges[0]?.destination??null;
+    fallLimit=model.seaLevel-6;
+    refreshVisiblePlants();
+  }
+
   function growBridgeMeshes(next,worldBridges) {
+    if(model){linkPortals(next);return;}
     bridgeFaces=[];
     bridgeTrees.clear();
     const oldGates=new Map(displayGates.map(gate=>[gate.key,gate]));
@@ -569,8 +592,8 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
     const releaseHeight=eye-.23;
     const forwardX=Math.sin(yaw), forwardZ=-Math.cos(yaw);
     const speed=(tapRange-reach)/tapFlightTime;
-    const ground=model?.queryIsland(x+forwardX*tapRange,z+forwardZ*tapRange,0);
-    const targetHeight=ground?.blockedBy==='island_boundary'?feet:(ground?.height??0);
+    const ground=model?.floorHeight(x+forwardX*tapRange,z+forwardZ*tapRange,feet+1.6);
+    const targetHeight=model?(Number.isFinite(ground)?ground:feet):0;
     const lift=(targetHeight+seedRadius-releaseHeight)/tapFlightTime+gravity*tapFlightTime/2;
     const arc=predictThrow([x+forwardX*reach,releaseHeight,z+forwardZ*reach],
       forwardX*speed,lift,forwardZ*speed,true);
@@ -599,15 +622,18 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
       const position=point(time);
       if(model){
         const [px,py,pz]=position;
-        const nav=model.queryIsland(px,pz,seedRadius);
         samples.push({time,position});
-        if(nav.blockedBy==='island_boundary')continue;
-        const hitsObstacle=nav.blockedBy&&py<=nav.height+1.7;
-        if(!hitsObstacle && py>nav.height+seedRadius+.008)continue;
+        // The first floor below the seed's last position: under a terrace that is the lower level, not its roof.
+        const [lastX,lastY,lastZ]=previous.position;
+        const floor=model.floorHeight(px,pz,Math.max(lastY,py)+.02);
+        const hitsObstacle=model.blocksMovement(lastX,lastZ,px,pz,py-seedRadius,seedRadius,seedRadius*2,0)&&py>floor+seedRadius+.12;
+        if(!hitsObstacle && !(py<=floor+seedRadius+.008))continue;
+        const impactY=Number.isFinite(floor)?floor:py;
         const open=!hitsObstacle && canPlantOnIsland(currentIsland,px,pz) &&
+          Math.abs(model.queryIsland(px,pz,0).height-floor)<.05 &&
           !plants.some(plant=>Math.hypot(plant.x-px,plant.z-pz)<.4*islandScale);
         return {point,samples,duration:time,result:open?'planted':'blocked',landing:{x:px,z:pz},
-          impact:[px,nav.height,pz],normal:[0,1,0]};
+          impact:[px,impactY,pz],normal:[0,1,0]};
       }
       let hit=null;
       for(const box of colliders){
@@ -652,6 +678,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
   }
 
   function plantHeight(plant){
+    if(treeTagsEnabled&&model)return plantTop(plant);
     return plantSize(plant)*(plant.growth>=3?oakTreeHeightScale:1)*(plant.displayScale??1);
   }
 
@@ -807,6 +834,8 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
   }
 
   function supportsBridge(bridge,distance){
+    // The stones answer only to someone who came through a portal.
+    if(model)return bridge.destination===portal.to && (portal.passage===bridge.destination||arrivalFrom===bridge.destination);
     if(!bridge.open)return false;
     if(bridge.canCross)return true;
     if(bridge.gate && (distance-bridge.gate.distance)*bridge.gate.outward<=0)return true;
@@ -839,13 +868,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
   }
 
   function floorAt(px,pz,ceiling,bridgeFloor=bridgeFloorAt(px,pz,ceiling)){
-    if(model){
-      const floor=Math.max(model.floorHeight(px,pz,ceiling),bridgeFloor);
-      const solidFloor=standingOnObject
-        ?model.solidFloorAt(px,pz,ceiling,feet-maxStepDown,radius)
-        :-Infinity;
-      return Math.max(floor,solidFloor);
-    }
+    if(model)return Math.max(model.floorHeight(px,pz,ceiling),bridgeFloor);
     let floor=ceiling>=0&&onIsland(px,pz)?Math.max(0,bridgeFloor):bridgeFloor;
     for(const box of colliders){
       if(box.top<=ceiling&&box.top>floor&&overlaps(box,px,pz))floor=box.top;
@@ -859,7 +882,104 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
     onBridgeLocked(destination);
   }
 
+  const activeBridge=()=>bridges.find(bridge=>bridge.destination===portal.to);
+  const lookTowards=(from,to)=>{const turn=Math.atan2(to[0]-from[0],from[1]-to[1])-yaw;return Math.abs(Math.atan2(Math.sin(turn),Math.cos(turn)));};
+
+  function touchPortal(at={x:.18,y:.86}){
+    const bridge=activeBridge();
+    if(!bridge)return;
+    if(!bridge.canCross&&arrivalFrom!==bridge.destination){showLockedGate(bridge.destination);return;}
+    portal.touch={...at,id:(portal.touch?.id??0)+1};
+    if(!portal.touched){portal.touched=true;portal.touchedFor=0;}
+  }
+
+  function updatePortal(dt){
+    if(!bridges.length)return;
+    const coming=portal.passage!==null||arrivalFrom!==null;
+    const [gx,,gz]=bridges[0].gate.center, away=Math.hypot(x-gx,z-gz);
+    portal.touchedFor+=dt;
+    if(!coming&&away>4.8)portal.touched=false;
+    // One gate serves both neighbours: it turns to whichever island the visitor is looking at.
+    if(!coming&&!portal.touched&&away>.5){
+      const score=bridge=>{const far=bridge.path.endpoints.find(end=>end.island===bridge.destination);return lookTowards([x,z],[far.x,far.z]);};
+      const best=bridges.toSorted((a,b)=>score(a)-score(b))[0], current=activeBridge();
+      if(!current||score(best)<score(current)-(portal.asked?1.1:.16)){portal.to=best.destination;portal.asked=false;}
+    }
+    for(const bridge of bridges){
+      const {gate,destination,canCross}=bridge, facing=destination===portal.to;
+      const passing=facing&&(portal.passage===destination||arrivalFrom===destination);
+      const ripple=reducedMotion?.matches?0:.75;
+      const open=facing&&(passing||(portal.touched&&canCross&&portal.touchedFor>=ripple));
+      const step=reducedMotion?.matches?1:dt*(open?1.5:1.1);
+      gate.opening+=clamp((open?1:0)-gate.opening,-step,step);
+    }
+  }
+
+  // What the renderer needs to turn the gate, ripple its surface and raise stones, in the current island's coordinates.
+  function portalState(){
+    const bridge=activeBridge();
+    if(!bridge)return null;
+    const {distance}=bridge.path.locate(x,z), depth=(distance-bridge.gate.distance)*bridge.gate.outward;
+    const crossing=portal.passage===bridge.destination||arrivalFrom===bridge.destination;
+    return {dest:bridge.destination,opening:bridge.gate.opening,touch:portal.touch,
+      walker:crossing&&depth>0?{x,z,to:bridge.destination}:null};
+  }
+
+  // Where a tap meets the gate's surface, or null when it misses or is out of reach.
+  function portalAt(px,py){
+    const bridge=model&&activeBridge();
+    if(!bridge||!width||!height)return null;
+    const focal=focalLength(width,height), side=(px-width/2)/focal, lift=(height/2-py)/focal;
+    const cs=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const ahead=cp-lift*sp, dir=[sn*ahead+cs*side,sp+lift*cp,-cs*ahead+sn*side];
+    const {gate,path}=bridge,[gx,gy,gz]=gate.center,[ex,,ez]=path.point(gate.distance+gate.outward);
+    const nx=ex-gx,nz=ez-gz,facing=dir[0]*nx+dir[2]*nz;
+    if(Math.abs(facing)<.05)return null;
+    const t=((gx-x)*nx+(gz-z)*nz)/facing;
+    if(t<=0||t*Math.hypot(...dir)>3.4)return null;
+    const hx=x+dir[0]*t-gx, hy=eye+dir[1]*t-gy, hz=z+dir[2]*t-gz, across=hx*nz-hz*nx;
+    return Math.abs(across)<1.05*islandScale&&hy>0&&hy<2.8*islandScale?{x:across/islandScale,y:hy/islandScale}:null;
+  }
+
+  function walkOnStone(px,pz){
+    const bridge=activeBridge();
+    if(bridge){
+      const {gate,path,destination,canCross}=bridge;
+      const before=path.locate(x,z), after=path.locate(px,pz);
+      const d0=(before.distance-gate.distance)*gate.outward, d1=(after.distance-gate.distance)*gate.outward;
+      if(Math.abs(feet-gate.height)<1.6){
+        for(const side of [-1,1]){ // the two feet of the frame
+          const post=side*1.0*islandScale, reach=.20*islandScale+radius;
+          const gap=Math.hypot(d1,after.offset-post);
+          if(gap<reach&&gap<Math.hypot(d0,before.offset-post))return;
+        }
+        if(Math.abs(after.offset)<gateHalfWidth){
+          const returning=arrivalFrom===destination||portal.passage===destination;
+          if(d1>d0&&d0<=0&&d1>-.30&&!returning&&!(canCross&&gate.opening>=.80)){
+            // Walking into the surface is a touch too.
+            if(!portal.touched)touchPortal({x:clamp(after.offset*-gate.outward/islandScale,-.6,.6),y:.86});
+            return;
+          }
+          if(d0<=0&&d1>0)portal.passage=destination;
+        }
+      }
+      if(d1<-.12&&portal.passage===destination)portal.passage=null;
+    }
+    const ceiling=grounded?feet+maxStepUp+stepTolerance:feet+.001;
+    const bridgeFloor=bridgeFloorAt(px,pz,ceiling), ground=model.floorHeight(px,pz,ceiling);
+    const floor=Math.max(bridgeFloor,ground);
+    if(!Number.isFinite(floor)||(floor>bridgeFloor&&!model.reachable(px,pz,ground))){
+      if(grounded&&!Number.isFinite(floor)&&performance.now()>=nextBridgeNotice){nextBridgeNotice=performance.now()+3200;onEdge();}
+      return;
+    }
+    const step=grounded&&floor>=feet-maxStepDown?floor:feet;
+    if(model.blocksMovement(x,z,px,pz,step,radius*.9,bodyHeight))return;
+    if(hitsPlantedTree(px,pz,step))return;
+    x=px;z=pz;feet=step;
+  }
+
   function updateBridgeGates(dt){
+    if(model){updatePortal(dt);return;}
     let fallbackChanged=false;
     for(const {gate,path,canCross,destination} of bridges){
       if(!gate)continue;
@@ -886,6 +1006,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
 
   function moveTo(px,pz){
     if(px===x && pz===z)return;
+    if(model){walkOnStone(px,pz);return;}
     for(const {gate,path,canCross,destination} of bridges){
       if(!gate)continue;
       const before=path.locate(x,z), after=path.locate(px,pz);
@@ -911,56 +1032,33 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
       if(!canCross)showLockedGate(destination);
       return;
     }
-    const nav=model?.queryIsland(px,pz,radius);
-    const groundWalkable=nav?nav.walkable:onIsland(px,pz,radius);
+    const groundWalkable=onIsland(px,pz,radius);
     const stepCeiling=feet+maxStepUp+stepTolerance;
     const bridgeFloor=bridgeFloorAt(px,pz,grounded ? stepCeiling : feet+.001);
     if(!groundWalkable && !Number.isFinite(bridgeFloor)){
-      if(grounded){
+      if(grounded && performance.now() >= nextBridgeNotice){
+        nextBridgeNotice = performance.now() + 3200;
         const nearbyBridge = bridges.find(({path, open}) => {
           const {distance, offset} = path.locate(px,pz);
           return open && distance >= 0 && distance <= path.length && Math.abs(offset) <= bridgeHalfWidth;
         });
-        if (performance.now() >= nextBridgeNotice) {
-          nextBridgeNotice = performance.now() + 3200;
-          if (nearbyBridge && !nearbyBridge.canCross) {
-            onBridgeLocked(nearbyBridge.path.endpoints.find(end => end.island !== currentIsland)?.island);
-          } else if (!nearbyBridge) onEdge();
-        }
+        if (nearbyBridge && !nearbyBridge.canCross) {
+          onBridgeLocked(nearbyBridge.path.endpoints.find(end => end.island !== currentIsland)?.island);
+        } else if (!nearbyBridge) onEdge();
       }
       return;
     }
     let step=feet;
-    let solidFloor=-Infinity;
-    if(nav && groundWalkable && nav.height>stepCeiling && !Number.isFinite(bridgeFloor))return;
     if(grounded){
-      if(standingOnObject){
-        solidFloor=model.solidFloorAt(px,pz,feet+.001,feet-maxStepDown,radius);
-      }
-      const reachableGround=groundWalkable && nav?.height<=stepCeiling ? nav.height : -Infinity;
-      const floor=nav?Math.max(reachableGround,bridgeFloor,solidFloor):floorAt(px,pz,stepCeiling,bridgeFloor);
+      const floor=floorAt(px,pz,stepCeiling,bridgeFloor);
       if (!Number.isFinite(floor)) return;
-      step=(nav||floor===bridgeFloor)&&floor>=feet-maxStepDown?floor:Math.max(feet,floor);
+      step=floor===bridgeFloor&&floor>=feet-maxStepDown?floor:Math.max(feet,floor);
     }
-    if(model){
-      if(model.blocksMovement(x,z,px,pz,step,radius,bodyHeight)){
-        const minimum=Math.max(step,feet)+.001;
-        if(!grounded || !groundWalkable || minimum>stepCeiling)return;
-        solidFloor=model.solidFloorAt(px,pz,stepCeiling,minimum,radius);
-        if(!Number.isFinite(solidFloor))return;
-        if(model.blocksMovement(x,z,x,z,feet+bodyHeight,radius,solidFloor-feet,0) ||
-          model.blocksMovement(x,z,px,pz,solidFloor,radius,bodyHeight) ||
-          model.blocksMovement(px,pz,px,pz,solidFloor,radius,bodyHeight))return;
-        step=solidFloor;
-      }
-    }else{
-      for(const box of colliders){
-        if(box.top>step+.001 && box.bottom<step+bodyHeight && overlaps(box,px,pz))return;
-      }
+    for(const box of colliders){
+      if(box.top>step+.001 && box.bottom<step+bodyHeight && overlaps(box,px,pz))return;
     }
     if(hitsPlantedTree(px,pz,step))return;
     x=px;z=pz;feet=step;
-    if(grounded)standingOnObject=step===solidFloor;
   }
 
   function walk(dt){
@@ -992,7 +1090,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
         ({x,z}=safe);
         feet=floor=safeFloor;
         verticalSpeed=0;
-        standingOnObject=false;
+        
       }
     }
     const nextFeet=feet+verticalSpeed*dt;
@@ -1001,12 +1099,12 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
     else feet=nextFeet;
     if(feet < fallLimit){
       ({x,z,yaw,pitch,feet}=spawn);
-      verticalSpeed=0;grounded=true;standingOnObject=false;bridgeCamera=false;arrivalFrom=null;
+      verticalSpeed=0;grounded=true;bridgeCamera=false;arrivalFrom=null;
       if(throwing)setThrowMode(false);
     }
     if(grounded) supportedPose={x,z,feet};
     const deck=standingBridge();
-    if(arrivalFrom!==null && grounded && deck?.bridge.destination!==arrivalFrom)arrivalFrom=null;
+    if(arrivalFrom!==null && grounded && deck?.bridge.destination!==arrivalFrom){arrivalFrom=null;portal.touched=true;}
     const targetEye=feet+eyeHeight;
     const smoothing=Boolean(deck)||bridgeCamera;
     eye=smoothing && !reducedMotion?.matches ? eye+(targetEye-eye)*(1-Math.exp(-18*dt)) : targetEye;
@@ -1062,7 +1160,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
         dormant:plant.dormant,displayScale:plant.displayScale,
         growth:plant.growth,width:plantSize(plant)*(plant.displayScale??1),height:plantHeight(plant),seedY:seedHeight(plant,now),
         specimen:plant.specimen,previewStage:plant.previewStage,previewLabel:plant.previewLabel,previewStarted:plant.previewStarted,previewDuration:plant.previewDuration}));
-      islandRenderer.player(canvas,{x,eye,z,yaw,pitch,island:currentIsland,width,height,focal:focalLength(width,height)},artwork,garden,plantPaint);
+      islandRenderer.player(canvas,{x,eye,z,yaw,pitch,island:currentIsland,width,height,focal:focalLength(width,height),portal:portalState()},artwork,garden,plantPaint);
     }else sky();
     const cs=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
     const focal=focalLength(width,height);
@@ -1178,7 +1276,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
     const form=plant.previewStage ?? islandRenderer.plantedStage?.(currentIsland,plant.id);
     const anchorHeight=plant.growth===0 ? seedHeight(plant,now)
       : plant.previewStage==='sprout'||plant.growth===1 ? .28
-      : form==='sapling' ? .74 : 1.19;
+      : model ? plantHeight(plant)*(form==='mature'?.42:.62) : form==='sapling' ? .74 : 1.19;
     const anchor=view([plant.x,(plant.y??0)+anchorHeight,plant.z]);
     const depth=anchor[2];
     const distance=Math.hypot(...anchor);
@@ -1458,6 +1556,8 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
       }
       return;
     }
+    const touched=portalAt(x,y);
+    if(touched){touchPortal(touched);return;}
     const picked=islandRenderer?.pickTree?.(x,y,width,height);
     const plant=picked ? plants.find(plant=>!plant.specimen && plant.id===picked) : plantAt(x,y,true);
     if(plant)onPlant(plant.id);
@@ -1517,10 +1617,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
   window.addEventListener('blur',resetInput);
   requestAnimationFrame(draw);
   function updatePlants(next) {
-    plants = model ? next.map(plant => {
-      const x = plant.x * islandScale, z = plant.z * islandScale;
-      return {...plant,x,z,y:model.queryIsland(x,z,0).height};
-    }) : next;
+    plants = model ? settlePlants(currentIsland, next.map(plant => ({...plant,x:plant.x*islandScale,z:plant.z*islandScale}))) : next;
     refreshVisiblePlants();
   }
   return {
@@ -1543,12 +1640,20 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
       feet=position.feet??model?.queryIsland(x,z).height??0;
       yaw=position.yaw??yaw;
       pitch=position.pitch??pitch;
-      verticalSpeed=0;grounded=true;standingOnObject=false;eye=feet+eyeHeight;flight=null;arrivalFrom=null;bridgeCamera=false;
+      verticalSpeed=0;grounded=true;eye=feet+eyeHeight;flight=null;arrivalFrom=null;bridgeCamera=false;
       if(throwing)setThrowMode(false);
     },
     faceBridge(destination){
       const bridge=bridges.find(({path})=>path.endpoints.some(end=>end.island===destination));
       if(!bridge)return false;
+      if(model){
+        // Look at the portal; it turns to the island that was asked for.
+        const [gx,gy,gz]=bridge.gate.center;
+        portal.to=destination;portal.touched=false;portal.asked=true;
+        yaw=Math.atan2(gx-x,z-gz);
+        pitch=clamp(Math.atan2(gy+1.4-eye,Math.max(.5,Math.hypot(gx-x,gz-z))),-.5,.3);
+        return true;
+      }
       const [near,far]=bridge.path.endpoints.toSorted((a,b)=>Number(b.island===currentIsland)-Number(a.island===currentIsland));
       const target=Math.hypot(near.x-x,near.z-z)<1?far:near;
       yaw=Math.atan2(target.x-x,z-target.z);
@@ -1570,30 +1675,32 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
       };
       const start=Math.atan2(x-plant.x,z-plant.z);
       let spot=null;
-      for(const distance of [1.5,2.1,1.1]){
+      const plantGround=plant.y??0;
+      for(const distance of plant.growth>=3?[3.6,3.0,4.3,2.5]:plant.growth===2?[2.4,2.0,2.9]:[1.5,2.1,1.1]){
         for(let step=0;step<16&&!spot;step++){
           const angle=start+Math.ceil(step/2)*(step%2?1:-1)*Math.PI/8;
           const px=plant.x+Math.sin(angle)*distance, pz=plant.z+Math.cos(angle)*distance;
           const height=groundAt(px,pz);
-          if(height!==null)spot={x:px,z:pz,feet:height};
+          if(height===null || (model && Math.abs(height-plantGround)>.9))continue;
+          spot={x:px,z:pz,feet:height};
         }
         if(spot)break;
       }
       if(!spot)return false;
       ({x,z,feet}=spot);
       supportedPose=null;arrivalFrom=null;bridgeCamera=false;
-      verticalSpeed=0;grounded=true;standingOnObject=false;eye=feet+eyeHeight;flight=null;
+      verticalSpeed=0;grounded=true;eye=feet+eyeHeight;flight=null;
       if(throwing)setThrowMode(false);
       resetInput();
       const groundY=model?model.queryIsland(plant.x,plant.z,0).height:0;
       yaw=Math.atan2(plant.x-x,z-plant.z);
-      pitch=clamp(Math.atan2(groundY+.35-eye,Math.hypot(plant.x-x,plant.z-z)),-.7,.2);
+      pitch=clamp(Math.atan2(groundY+(plant.growth>=3?1.3:.35)-eye,Math.hypot(plant.x-x,plant.z-z)),-.7,.2);
       return true;
     },
     reset(){
       supportedPose=null;
       ({x,z,yaw,pitch,feet}=spawn);
-      verticalSpeed=0;grounded=true;standingOnObject=false;eye=feet+eyeHeight;flight=null;arrivalFrom=null;bridgeCamera=false;
+      verticalSpeed=0;grounded=true;eye=feet+eyeHeight;flight=null;arrivalFrom=null;bridgeCamera=false;
       if(throwing)setThrowMode(false);
       resetInput();
     }

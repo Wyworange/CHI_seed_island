@@ -57,8 +57,8 @@ export function createViewIdeaPill({ onOpen } = {}) {
 
 /* Landing Marker: valid ring, broken ring with a reason, or a failed throw. */
 const LANDING = {
-  valid: { src: '/ui/markers/valid.svg', label: 'Open grass' },
-  invalid: { src: '/ui/markers/invalid.svg', label: 'Aim at open soil' },
+  valid: { src: '/ui/markers/valid.svg', label: 'Open ground' },
+  invalid: { src: '/ui/markers/invalid.svg', label: 'Aim at open ground' },
   failed: { src: '/ui/markers/failed.svg', label: 'Tap the acorn to try again' },
 };
 

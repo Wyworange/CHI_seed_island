@@ -44,10 +44,11 @@ export function createWorldLabel(initial) {
   return { element, set };
 }
 
-export function createWorldLegend() {
+/** Without bridges on the map (they appear only underfoot) the labels already say what is open. */
+export function createWorldLegend({ bridges = true } = {}) {
   const element = el('div', { class: 'ui-world-legend' },
-    el('span', { class: 'ui-world-legend__open', 'aria-hidden': 'true' }), el('span', {}, 'Open to you'),
-    el('img', { class: 'ui-world-legend__locked', src: '/ui/markers/legend-locked.svg', alt: '', width: 24, height: 4 }), el('span', {}, 'Locked'),
+    ...(bridges ? [el('span', { class: 'ui-world-legend__open', 'aria-hidden': 'true' }), el('span', {}, 'Open to you'),
+    el('img', { class: 'ui-world-legend__locked', src: '/ui/markers/legend-locked.svg', alt: '', width: 24, height: 4 }), el('span', {}, 'Locked')] : []),
     el('span', { class: 'ui-world-legend__hint' }, 'Drag to rotate'));
   return { element };
 }
