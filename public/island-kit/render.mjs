@@ -7,7 +7,8 @@ import { islandModel, settlePlants } from './navigation.mjs';
 import { createPlantedTrees } from './planted-trees.mjs';
 import { createPortals } from './world/portal.js';
 import { sea, sky, SKY, cloudTint } from './world/sea-sky.js';
-import { U } from './world/paint.js';
+import { U, glowTexture, paint } from './world/paint.js';
+import { ideaPlant } from './world/energy.js';
 import { IDS, PLACES } from './world/layout.js';
 
 const C = hex => new THREE.Color(hex), clamp = THREE.MathUtils.clamp;
@@ -58,6 +59,47 @@ export function createIslandRenderer({ treePreview = false, nativePlants = false
   sea(scene, Object.fromEntries(models.map((model, id) => [IDS[id], model.land.rects])));
   const trees = createPlantedTrees(scene);
   const portals = createPortals(scene);
+
+  /* The seed in the visitor's hand is drawn over the world, so it never sinks into a nearby stone. */
+  const hand = new THREE.Scene(), handSun = new THREE.DirectionalLight('#ffffff', Math.PI);
+  hand.add(handSun, handSun.target);
+  const seeds = new Map();
+  function seedOf(kind, origin, ground, parent) {
+    const key = kind + origin + ':' + ground;
+    if (!seeds.has(key)) {
+      const holder = new THREE.Group(), seed = ideaPlant({ origin: IDS[origin], glow: glowTexture(),
+        skin: uniforms => paint(IDS[ground], { flat: true, side: THREE.DoubleSide, idea: uniforms }) });
+      seed.set('held', -1e9, true);
+      seed.root.position.y = -.25; // turn around its middle
+      holder.add(seed.root);
+      parent.add(holder);
+      seeds.set(key, { holder, seed, key });
+    }
+    return seeds.get(key);
+  }
+  function showSeed(state, island, origin, pixels) {
+    for (const { holder } of seeds.values()) holder.visible = false;
+    if (!state) return;
+    const show = (kind, parent, scale) => {
+      const item = seedOf(kind, state.origin ?? island, island, parent);
+      item.holder.visible = true;
+      item.holder.scale.setScalar(scale);
+      item.seed.update(elapsed, performance.now(), 0, pixels * scale);
+      return item.holder;
+    };
+    if (state.held) {
+      const holder = show('hand', hand, .165), reach = .62;
+      const drop = -.5 * Math.tan(perspective.fov * Math.PI / 360) * reach + Math.sin(elapsed * 1.7) * .004;
+      holder.position.set(0, drop, -reach).applyMatrix4(perspective.matrixWorld);
+      holder.quaternion.copy(perspective.quaternion).multiply(new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(.25, .65 + Math.sin(elapsed * .8) * .25, -.22)));
+    }
+    if (state.flight) {
+      const holder = show('air', scene, .30), [x, y, z] = state.flight.at;
+      holder.position.set((x + origin[0]) / S, (y + origin[1]) / S, (z + origin[2]) / S);
+      holder.quaternion.copy(perspective.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-state.flight.turn, .6, .2)));
+    }
+  }
 
   const perspective = new THREE.PerspectiveCamera(52, 1, .05, 420);
   const overview = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 400);
@@ -127,6 +169,14 @@ export function createIslandRenderer({ treePreview = false, nativePlants = false
     portals.update(elapsed, delta, portal);
     updateShadow(trees.takeChanged());
     renderer.render(scene, camera);
+    if (camera !== overview && [...seeds.values()].some(({ holder }) => holder.visible && holder.parent === hand)) {
+      handSun.position.copy(camera.position).add(AIR[air].sun);
+      handSun.target.position.copy(camera.position);
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(hand, camera);
+      renderer.autoClear = true;
+    }
   }
 
   /* Hits are tested against the islands' solid blocks and simple volumes for the plants, never the drawn triangles. */
@@ -182,7 +232,7 @@ export function createIslandRenderer({ treePreview = false, nativePlants = false
       }
       return best && !hidden(x, y, width, height, best.distance * S * ray.direction.dot(cameraForward), best.id) ? best.id : null;
     },
-    player(canvas, { x, eye, z, yaw, pitch, island, width, height, focal, portal }, artwork, garden) {
+    player(canvas, { x, eye, z, yaw, pitch, island, width, height, focal, portal, seed }, artwork, garden) {
       if (!models[island]) return;
       const origin = offsetOf(island);
       viewIsland = island;
@@ -198,8 +248,25 @@ export function createIslandRenderer({ treePreview = false, nativePlants = false
       perspective.getWorldDirection(cameraForward);
       drawGarden(island, origin, garden, height * renderer.getPixelRatio());
       trees.lightFrom(perspective.position.x, perspective.position.z);
+      showSeed(seed, island, origin, height * renderer.getPixelRatio());
       const walker = portal?.walker && { to: portal.walker.to, x: perspective.position.x, z: perspective.position.z };
       draw(canvas, width, height, perspective, { island, dest: portal?.dest, opening: portal?.opening, touch: portal?.touch, walker });
+    },
+    /** One island on its own, seen from outside. Used by Island Studio. */
+    orbit(canvas, { island, target, yaw, pitch, distance, width, height, fov = 40 }) {
+      viewIsland = island;
+      setAir(IDS[island], true);
+      perspective.position.set(target[0] + Math.sin(yaw) * Math.cos(pitch) * distance,
+        Math.max(.4, target[1] + Math.sin(pitch) * distance), target[2] + Math.cos(yaw) * Math.cos(pitch) * distance);
+      perspective.fov = fov;
+      perspective.aspect = width / height;
+      perspective.lookAt(...target);
+      perspective.updateProjectionMatrix();
+      perspective.updateMatrixWorld();
+      perspective.getWorldDirection(cameraForward);
+      showSeed(null);
+      trees.lightFrom(...target);
+      draw(canvas, width, height, perspective, {});
     },
     world(canvas, { width, height, yaw, pitch, scale, middle = width / 2 }) {
       setAir('map', true);

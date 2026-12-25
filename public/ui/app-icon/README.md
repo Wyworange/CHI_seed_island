@@ -2,7 +2,7 @@
 
 Chosen by Cassius on Dec 3. It follows the game's look:
 
-- **Home screen and install icons:** Ray's 3D Health & Wellbeing island, rendered with the game's lights on the game's sky gradient (`#738cbf` to `#bdc9eb`).
+- **Home screen and install icons:** the rebuilt Health & Wellbeing island, rendered by the game itself (`orbit()` in `render.mjs`), standing in the game's sea.
 - **Browser tab:** Ray's Health & Wellbeing badge (the spiral), because the 3D island blurs at 16 px.
 
 | File | Used for |
@@ -13,7 +13,7 @@ Chosen by Cassius on Dec 3. It follows the game's look:
 | `icon-192.png`, `icon-512.png` | Android and installed app |
 | `icon-maskable-512.png` | Android adaptive icons (island inside the round safe zone) |
 | `site.webmanifest` | Name "CHI Island", fullscreen, landscape, sky blue background |
-| `source/home-island-render.png` | The 1024 px transparent render the PNGs are made from |
+| `source/home-island-render.png` | The 1024 px render the PNGs are made from |
 
 ## To turn it on
 

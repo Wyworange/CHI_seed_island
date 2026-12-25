@@ -8,6 +8,13 @@ This portfolio version replaces the look of the three islands, the bridges and t
 - No ordinary trees. Only planted ideas grow, and only they glow, in part: the inside of a crown, the tips of young leaves, a stretch of trunk.
 - The game is first person. Nobody is drawn. `PERSON` in `world/layout.js` (eye 1.05, body 1.12 game units) is the measure for steps, openings and headroom. A mature plant is about three visitors tall.
 
+## Objects
+- **Seeds** are 3D: two cut halves around a lit core. Health is a drop, Sustainability a squat stacked box, Games a cube on its corner. The one in the hand, in the air and in the ground is the same object. An adopted seed keeps the shape of the island it came from.
+- **Stage pictures** in the panels (`public/ui/stages/{island}-{stage}.png`) are renders of the real plants.
+- **Clouds** are stacked from the same cut blocks.
+- **App icon** is a render of the rebuilt Health island.
+- Flat UI icons, badges and type are the team's and stay flat.
+
 ## Portals and bridges
 - One portal per island. It turns to the island the visitor looks at and takes on that island's colour.
 - With access: touch it (tap, or walk into it), a ring of light, then rolling waves, then it opens.
@@ -28,4 +35,4 @@ This portfolio version replaces the look of the three islands, the bridges and t
 `navigation.mjs`, `render.mjs` and `planted-trees.mjs` connect this to the game. Shadows are drawn once per island or plant change, not every frame. Ideas planted on the old islands keep their saved place and are shown at the nearest open ground.
 
 ## Credits
-The original island models in `public/island-kit/source/` are by Ray Liu and are unchanged. Island Studio still shows them.
+The original island models in `public/island-kit/source/` are by Ray Liu and are unchanged and kept for reference; nothing loads them. Island Studio shows the rebuilt islands.

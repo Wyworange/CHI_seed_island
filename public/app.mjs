@@ -656,6 +656,7 @@ function updateGarden(carryPose = false) {
   returnHome.setVisible(seedLauncher.hidden);
   const launchLabel = selectedAdoption ? 'Plant adopted seed' : 'Plant a seed';
   seedLauncher.dataset.launchLabel = launchLabel;
+  scene.setSeedOrigin?.(selectedAdoption?.originalIsland ?? selectedAdoption?.island);
   if (seedLauncher.getAttribute('aria-pressed') !== 'true') {
     seedLauncher.setAttribute('aria-label', launchLabel);
     seedLauncher.title = launchLabel + ' (Q)';

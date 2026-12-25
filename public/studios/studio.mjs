@@ -1,4 +1,5 @@
-import * as THREE from '../island-kit/three.module.min.js';
+import { createIslandRenderer } from '../island-kit/render.mjs';
+import { PLACES } from '../island-kit/world/layout.js';
 import { islandModel } from '../island-kit/navigation.mjs';
 import { islands, islandScale, islandSpacing } from '../islands.mjs';
 
@@ -14,39 +15,21 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
 if (!model) throw new Error('Unknown island studio');
 
-let renderer;
-try {
-  renderer = new THREE.WebGLRenderer({canvas, alpha:true, antialias:true});
-} catch {
+// The same renderer as the game: same stone, light, sea and sky.
+const view = createIslandRenderer();
+if (!view) {
   error.hidden = false;
   error.textContent = 'This island needs a browser with WebGL 2 enabled.';
   throw new Error('WebGL 2 is unavailable');
 }
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
-
-// Match the lighting and sky used by TED Island's main renderer.
-const scene = new THREE.Scene();
-scene.add(new THREE.HemisphereLight(0xffffff, 0xb4cbb9, 1.7));
-const sun = new THREE.DirectionalLight(0xfff0d8, 2.1);
-sun.position.set(-10, 18, 12);
-scene.add(sun);
-const fill = new THREE.DirectionalLight(0xd8f4ec, .55);
-fill.position.set(9, 5, -8);
-scene.add(fill);
-scene.add(model.group);
-
-const camera = new THREE.PerspectiveCamera(52, 1, .055, 150 * islandScale);
-const bounds = new THREE.Box3().setFromObject(model.group);
-const target = new THREE.Vector3(model.group.position.x, model.group.position.y + 1.1 * islandScale, model.group.position.z);
-const span = bounds.getSize(new THREE.Vector3());
-const defaultDistance = Math.max(span.x, span.z) * 1.45;
-let orbitYaw = .7, orbitPitch = .48, orbitDistance = defaultDistance;
+const { pos } = PLACES[model.land.id];
+const target = [pos[0], pos[1] + .9, pos[2]];
+const defaultDistance = 27;
+let orbitYaw = .3, orbitPitch = .36, orbitDistance = defaultDistance;
 let mode = 'orbit';
 let {x, z, yaw, pitch} = model.spawn();
 let feet = model.queryIsland(x,z,0).height;
-let verticalSpeed = 0, grounded = true, standingOnObject = false;
+let verticalSpeed = 0, grounded = true;
 const eyeHeight = 1.05, bodyHeight = 1.12, radius = .13;
 const maxStepUp = bodyHeight * .75, maxStepDown = bodyHeight / 2, stepTolerance = .00001;
 const keys = new Set();
@@ -69,23 +52,23 @@ orbitButton.addEventListener('click', () => setMode('orbit'));
 exploreButton.addEventListener('click', () => setMode('explore'));
 document.getElementById('reset').addEventListener('click', () => {
   if (mode === 'orbit') {
-    orbitYaw = .7; orbitPitch = .48; orbitDistance = defaultDistance;
+    orbitYaw = .3; orbitPitch = .36; orbitDistance = defaultDistance;
   } else {
     ({x, z, yaw, pitch} = model.spawn());
     feet = model.queryIsland(x,z,0).height;
-    verticalSpeed = 0; grounded = true; standingOnObject = false;
+    verticalSpeed = 0; grounded = true;
   }
 });
 document.getElementById('navigation').addEventListener('click', () => {
   const entry = islands[id];
   const manifest = {
-    ...model.navigationManifest(),
+    boundary: model.boundary(), gate: model.gate, solids: model.land.solids,
     runtime: {
       model: entry.model, islandScale, islandSpacing,
       islandPosition: model.group.position.toArray(), rotationY: model.group.rotation.y,
       player: {eyeHeight, bodyHeight, radius, maxStepUp, maxStepDown, speed:2.65},
       spawn: model.spawn(),
-      collision: 'Use islandModel(id).queryIsland(), blocksMovement(), and solidFloorAt().'
+      collision: 'Use islandModel(id).floorHeight(), reachable() and blocksMovement().'
     }
   };
   const url = URL.createObjectURL(new Blob([JSON.stringify(manifest,null,2)],{type:'application/json'}));
@@ -94,36 +77,14 @@ document.getElementById('navigation').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
-function floorAt(px,pz,ceiling){
-  const nav=model.queryIsland(px,pz,0);
-  const ground=nav.blockedBy!=='island_boundary' && nav.height<=ceiling ? nav.height : -Infinity;
-  const solid=standingOnObject ? model.solidFloorAt(px,pz,ceiling,feet-maxStepDown,radius) : -Infinity;
-  return Math.max(ground,solid);
-}
+const floorAt=(px,pz,ceiling)=>model.floorHeight(px,pz,ceiling);
 function moveTo(px,pz){
   if(px===x&&pz===z)return;
-  const nav=model.queryIsland(px,pz,radius);
-  if(!nav.walkable)return;
-  let step=feet,solidFloor=-Infinity;
-  const ceiling=feet+maxStepUp+stepTolerance;
-  if(nav.height>ceiling)return;
-  if(grounded){
-    if(standingOnObject)solidFloor=model.solidFloorAt(px,pz,feet+.001,feet-maxStepDown,radius);
-    const floor=Math.max(nav.height,solidFloor);
-    step=floor>=feet-maxStepDown?floor:Math.max(feet,floor);
-  }
-  if(model.blocksMovement(x,z,px,pz,step,radius,bodyHeight)){
-    const minimum=Math.max(step,feet)+.001;
-    if(!grounded||minimum>ceiling)return;
-    solidFloor=model.solidFloorAt(px,pz,ceiling,minimum,radius);
-    if(!Number.isFinite(solidFloor))return;
-    if(model.blocksMovement(x,z,x,z,feet+bodyHeight,radius,solidFloor-feet,0)||
-      model.blocksMovement(x,z,px,pz,solidFloor,radius,bodyHeight)||
-      model.blocksMovement(px,pz,px,pz,solidFloor,radius,bodyHeight))return;
-    step=solidFloor;
-  }
+  const floor=floorAt(px,pz,feet+(grounded?maxStepUp+stepTolerance:.001));
+  if(!Number.isFinite(floor)||!model.reachable(px,pz,floor))return;
+  const step=grounded&&floor>=feet-maxStepDown?floor:feet;
+  if(model.blocksMovement(x,z,px,pz,step,radius*.9,bodyHeight))return;
   x=px;z=pz;feet=step;
-  if(grounded)standingOnObject=step===solidFloor;
 }
 function updatePlayer(dt){
   const side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+joystickSide;
@@ -141,7 +102,7 @@ function updatePlayer(dt){
   grounded=nextFeet<=floor;
   if(grounded){feet=floor;verticalSpeed=0;}
   else feet=nextFeet;
-  if(feet < -10){({x,z,yaw,pitch}=model.spawn());feet=model.queryIsland(x,z,0).height;verticalSpeed=0;grounded=true;standingOnObject=false;}
+  if(feet < -10){({x,z,yaw,pitch}=model.spawn());feet=model.queryIsland(x,z,0).height;verticalSpeed=0;grounded=true;}
 }
 
 canvas.addEventListener('pointerdown', event => {
@@ -157,7 +118,7 @@ canvas.addEventListener('pointermove', event => {
   const dy=event.pointerType==='touch'?event.clientY-dragging.y:event.movementY;
   dragging.x=event.clientX;dragging.y=event.clientY;
   if(mode==='orbit'){
-    orbitYaw-=dx*.005;orbitPitch=clamp(orbitPitch+dy*.005,-.1,1.4);
+    orbitYaw-=dx*.005;orbitPitch=clamp(orbitPitch+dy*.005,.04,1.4);
   }else{
     dragging.traveled+=Math.abs(dx)+Math.abs(dy);
     if(dragging.traveled>4){
@@ -171,7 +132,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addE
 canvas.addEventListener('wheel',event=>{
   if(mode!=='orbit')return;
   event.preventDefault();
-  orbitDistance=clamp(orbitDistance*Math.exp(event.deltaY*.001),span.length()*.55,span.length()*4);
+  orbitDistance=clamp(orbitDistance*Math.exp(event.deltaY*.001),13,60);
 },{passive:false});
 window.addEventListener('keydown',event=>{
   if(mode!=='explore'||event.altKey||event.ctrlKey||event.metaKey)return;
@@ -204,35 +165,18 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.ad
   joystick.style.removeProperty('--x');joystick.style.removeProperty('--y');
 });
 
-let last=0,elapsed=0;
-let viewportWidth=0,viewportHeight=0;
+let last=0;
 function draw(now){
   requestAnimationFrame(draw);
   const dt=last?Math.min(.045,(now-last)/1000):0;
-  last=now;elapsed+=dt;
-  model.update(dt,elapsed);
+  last=now;
   const width=canvas.clientWidth,height=canvas.clientHeight;
   if(!width||!height)return;
-  if(width!==viewportWidth||height!==viewportHeight){
-    renderer.setSize(width,height,false);
-    viewportWidth=width;viewportHeight=height;
-  }
-  const focal=Math.max(height*.77,width*.48);
-  const fov=mode==='explore' ? Math.atan(height/(2*focal))*360/Math.PI : 52;
-  if(camera.fov!==fov||camera.aspect!==width/height){
-    camera.fov=fov;camera.aspect=width/height;camera.updateProjectionMatrix();
-  }
   if(mode==='orbit'){
-    camera.position.set(target.x+Math.sin(orbitYaw)*Math.cos(orbitPitch)*orbitDistance,
-      target.y+Math.sin(orbitPitch)*orbitDistance,
-      target.z+Math.cos(orbitYaw)*Math.cos(orbitPitch)*orbitDistance);
-    camera.lookAt(target);
+    view.orbit(canvas,{island:id,target,yaw:orbitYaw,pitch:orbitPitch,distance:orbitDistance,width,height});
   }else{
     updatePlayer(dt);
-    const horizontal=Math.cos(pitch);
-    camera.position.set(model.group.position.x+x,model.group.position.y+feet+eyeHeight,model.group.position.z+z);
-    camera.lookAt(camera.position.x+Math.sin(yaw)*horizontal,camera.position.y+Math.sin(pitch),camera.position.z-Math.cos(yaw)*horizontal);
+    view.player(canvas,{x,eye:feet+eyeHeight,z,yaw,pitch,island:id,width,height,focal:Math.max(height*.77,width*.48)},null,[]);
   }
-  renderer.render(scene,camera);
 }
 requestAnimationFrame(draw);

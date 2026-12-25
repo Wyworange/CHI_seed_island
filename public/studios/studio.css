@@ -6,6 +6,8 @@ button{cursor:pointer}
 a{color:inherit}
 .studio{position:relative;width:100%;height:100dvh;overflow:hidden;background:linear-gradient(#738cbf 0%,#91a7d3 53%,#bdc9eb 100%)}
 canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+.island-renderer{position:absolute;inset:0;pointer-events:none}
+#scene{position:relative}
 .topbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:flex-start;gap:1rem;padding:1rem max(1rem,env(safe-area-inset-right)) 0 max(1rem,env(safe-area-inset-left));pointer-events:none}
 .topbar>*{pointer-events:auto}
 .back,.islands a,.controls button{border:1px solid #eef3e3cc;background:#f8f9ebee;color:#254537;border-radius:.7rem;text-decoration:none;box-shadow:0 .2rem .75rem #29474b25}

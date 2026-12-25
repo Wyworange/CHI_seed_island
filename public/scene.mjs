@@ -89,7 +89,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
   let currentIsland=null, distantFaces=[], distantLabels=[];
   let bridges=[], bridgeFaces=[], visiblePlants=[], nextBridgeNotice=0, fallLimit=-8;
   let fallbackGateFaces=[];
-  let displayGates=[];
+  let displayGates=[], seedOrigin=null;
   // The island's portal: which island it faces, the last touch, and whether the visitor has walked through it.
   const portal={to:null,touched:false,touchedFor:0,touch:null,passage:null,asked:false};
   const bridgeTrees = new Map();
@@ -915,6 +915,13 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
     }
   }
 
+  // The seed in the hand or in the air. An adopted seed keeps the shape and colour of the island it came from.
+  function seedState(now){
+    if(!(throwing&&!useSlingshot)&&!flight)return null;
+    const t=flight?clamp((now-flight.start)/1000,0,flight.duration):0;
+    return {origin:seedOrigin??currentIsland,held:throwing&&!useSlingshot,flight:flight?{at:flight.point(t),turn:t*9}:null};
+  }
+
   // What the renderer needs to turn the gate, ripple its surface and raise stones, in the current island's coordinates.
   function portalState(){
     const bridge=activeBridge();
@@ -1160,7 +1167,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
         dormant:plant.dormant,displayScale:plant.displayScale,
         growth:plant.growth,width:plantSize(plant)*(plant.displayScale??1),height:plantHeight(plant),seedY:seedHeight(plant,now),
         specimen:plant.specimen,previewStage:plant.previewStage,previewLabel:plant.previewLabel,previewStarted:plant.previewStarted,previewDuration:plant.previewDuration}));
-      islandRenderer.player(canvas,{x,eye,z,yaw,pitch,island:currentIsland,width,height,focal:focalLength(width,height),portal:portalState()},artwork,garden,plantPaint);
+      islandRenderer.player(canvas,{x,eye,z,yaw,pitch,island:currentIsland,width,height,focal:focalLength(width,height),portal:portalState(),seed:seedState(now)},artwork,garden,plantPaint);
     }else sky();
     const cs=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
     const focal=focalLength(width,height);
@@ -1240,9 +1247,9 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
     if(arc)drawTrajectory(arc,view,screen,Boolean(flight));
     if(throwing){
       if(useSlingshot)drawSling();
-      else drawSeed(width/2,height*readyY,14,-.34,ctx,currentIsland);
+      else if(!islandRenderer)drawSeed(width/2,height*readyY,14,-.34,ctx,currentIsland);
     }
-    if(flight){
+    if(flight&&!islandRenderer){
       const t=clamp((now-flight.start)/1000,0,flight.duration);
       const position=view(flight.point(t));
       if(position[2]>near){
@@ -1643,6 +1650,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
       verticalSpeed=0;grounded=true;eye=feet+eyeHeight;flight=null;arrivalFrom=null;bridgeCamera=false;
       if(throwing)setThrowMode(false);
     },
+    setSeedOrigin(island){seedOrigin=island??null;},
     faceBridge(destination){
       const bridge=bridges.find(({path})=>path.endpoints.some(end=>end.island===destination));
       if(!bridge)return false;

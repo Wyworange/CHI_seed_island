@@ -9,7 +9,7 @@
 //     { onOpen: plant => detail.open(...) });
 //   list.append(row);
 
-import { el, icon, islandClass, islandUi } from './islands-ui.mjs';
+import { el, icon, islandClass, islandUi, stageSrc } from './islands-ui.mjs';
 import { ageLabel } from './notifications.mjs';
 
 const STAGE_WORD = { seed: 'Seed', sprout: 'Sprout', young: 'Young plant', mature: 'Mature' };
@@ -42,7 +42,7 @@ export function createPlantRow(plant, { onOpen, now = Date.now() } = {}) {
     onclick: () => onOpen?.(plant),
   },
   el('span', { class: 'ui-plant-row__tab', 'aria-hidden': 'true' }),
-  el('img', { class: 'ui-stage ui-plant-row__stage', src: `/ui/stages/${stage}.svg`, alt: '', width: 48, height: 48 }),
+  el('img', { class: 'ui-stage ui-plant-row__stage', src: stageSrc(plant.island, stage), alt: '', width: 48, height: 48 }),
   el('span', { class: 'ui-plant-row__text' },
     el('span', { class: 'ui-plant-row__meta' }, el('span', { class: 'ui-plant-row__swatch', 'aria-hidden': 'true' }), meta),
     el('span', { class: 'ui-plant-row__title' }, plant.title),

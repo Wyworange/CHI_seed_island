@@ -101,7 +101,6 @@ export function installWorkbench({ jump, focusSpecimen, setLocked, resetProgress
     ['Phone layout', '/workbench?preview=mobile'],
     ['Island Studio', '/studios'],
     ['UI gallery', '/ui/preview.html'],
-    ['Lighting gallery', '/ui/mood-preview.html'],
     ['Resident mode', '/'],
   ];
   row(...links.map(([label, path]) => link(label, path)));
