@@ -10,10 +10,9 @@ This portfolio version replaces the look of the three islands, the bridges and t
 
 ## Objects
 - **Seeds** are 3D: two cut halves around a lit core. Health is a drop, Sustainability a squat stacked box, Games a cube on its corner. The one in the hand, in the air and in the ground is the same object. An adopted seed keeps the shape of the island it came from.
-- **Stage pictures** in the panels (`public/ui/stages/{island}-{stage}.png`) are renders of the real plants.
 - **Clouds** are stacked from the same cut blocks.
 - **App icon** is a render of the rebuilt Health island.
-- Flat UI icons, badges and type are the team's and stay flat.
+- The UI panels are not part of this redesign. Their icons, stage pictures, badges and type are the team's.
 
 ## Portals and bridges
 - One portal per island. It turns to the island the visitor looks at and takes on that island's colour.

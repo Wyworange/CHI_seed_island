@@ -17,7 +17,7 @@
 //          likes, following, paperUrl, canWater }
 // comments: [ { id, author, authorIsland, at, text, replies: [ ...same, no nesting ] } ]
 
-import { el, icon, islandBadgeSrc, islandClass, islandUi, stageSrc } from './islands-ui.mjs';
+import { el, icon, islandBadgeSrc, islandClass, islandUi } from './islands-ui.mjs';
 import { createField } from './fields.mjs';
 import { createPanelShell } from './panel.mjs';
 import { ageLabel } from './notifications.mjs';
@@ -113,7 +113,7 @@ export function createPlantDetail({ onWater, onFollow, onPost, onClose, containe
     byline.textContent = `${island.name} · by ${plant.author}`;
     title.textContent = plant.title;
     const stage = plant.dormant ? 'dormant' : plant.stage;
-    stageImg.src = stageSrc(plant.island, stage);
+    stageImg.src = `/ui/stages/${stage}.svg`;
     stageTitle.textContent = plant.stageLabel ?? (plant.dormant ? 'Dormant' : STAGE_TITLE[plant.stage] ?? plant.stage);
     const on = plant.plantedOn ?? [plant.island];
     stageMeta.textContent = plant.dormant

@@ -91,7 +91,7 @@
 .ui-badge { display: block; width: 32px; height: 32px; flex: none; }
 .ui-badge--sm { width: 16px; height: 16px; }
 .ui-badge--navigation { width: 20px; height: 20px; }
-.ui-stage { display: block; box-sizing: border-box; width: 48px; height: 48px; flex: none; border: 1px solid #111; }
+.ui-stage { display: block; width: 48px; height: 48px; flex: none; }
 
 /* ---------- Button (13:41) ----------
    Primary: main action per panel. Secondary: alternatives.

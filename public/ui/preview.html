@@ -251,11 +251,11 @@
             </div>
             <div class="g-item"><span class="t-label-s">Plant Stage</span>
               <div class="g-badges">
-                <img class="ui-stage" src="stages/health-seed.png" alt="Seed planted">
-                <img class="ui-stage" src="stages/health-sprout.png" alt="Sprout">
-                <img class="ui-stage" src="stages/health-young.png" alt="Young plant">
-                <img class="ui-stage" src="stages/health-mature.png" alt="Mature plant">
-                <img class="ui-stage" src="stages/health-dormant.png" alt="Dormant">
+                <img class="ui-stage" src="stages/seed.svg" alt="Seed planted">
+                <img class="ui-stage" src="stages/sprout.svg" alt="Sprout">
+                <img class="ui-stage" src="stages/young.svg" alt="Young plant">
+                <img class="ui-stage" src="stages/mature.svg" alt="Mature plant">
+                <img class="ui-stage" src="stages/dormant.svg" alt="Dormant">
               </div>
             </div>
           </div>
@@ -698,7 +698,7 @@
             <div class="g-joystick ui-joystick" id="tut-joystick" aria-hidden="true"><i class="ui-joystick__handle"></i></div>
             <button type="button" class="ui-icon-btn ui-icon-btn--l ui-icon-btn--active ui-plus g-hud-plus" id="tut-plus" aria-label="Plant a seed" title="Plant a seed (Q)" aria-pressed="false"><span class="ui-icon ui-icon--plus" aria-hidden="true"></span></button>
             <div class="ui-landing ui-landing--valid g-scene-mark" style="left:380px;top:200px"><img class="ui-landing__marker" src="markers/valid.svg" alt=""><span class="ui-landing__label">Open grass</span></div>
-            <img class="ui-stage g-scene-mark" src="stages/health-mature.png" alt="" style="left:501px;top:263px">
+            <img class="ui-stage g-scene-mark" src="stages/mature.svg" alt="" style="left:501px;top:263px">
             <svg class="g-scene-mark" style="left:220px;top:110px" width="230" height="90" viewBox="0 0 230 90" aria-hidden="true"><path d="M12 70 Q 115 0 212 70" fill="none" stroke="var(--color-island-sustainability)" stroke-width="5"/></svg>
           </div>
         </div>
@@ -1006,7 +1006,7 @@
             <div class="g-ground ui-island-sustainability">
               <span class="ui-fx ui-fx--water" aria-hidden="true"><i></i><i></i></span>
               <span class="ui-fx ui-fx--nourish" aria-hidden="true"><i></i><i></i></span>
-              <span class="ui-plant"><img class="ui-stage" src="stages/health-young.png" alt="Young plant"></span>
+              <span class="ui-plant"><img class="ui-stage" src="stages/young.svg" alt="Young plant"></span>
             </div>
           </div>
           <p class="g-demo__hook"><b>Hook-up (Celena now, Ray later):</b> plants are drawn on the 2D canvas over the three.js scene, so for now <code>scene.mjs</code> draws two expanding ellipses (water) or a swelling disc (nourish) at the plant's base, timed with <code>motionMs('--motion-duration-ripple')</code> in the plant's origin island hue (thin rings for water, a filled disc for nourish). Once plants move into three.js, Ray can use a flat ring decal with the same timing. The feedback prompt ("+1 water · ...") stays the text signal.</p>
@@ -1038,7 +1038,7 @@
           </header>
           <div class="g-demo__stage">
             <div class="g-row" style="flex-direction:column;gap:8px">
-              <span class="ui-plant g-plant-lg"><img class="ui-stage" src="stages/health-seed.png" alt="Seed planted"></span>
+              <span class="ui-plant g-plant-lg"><img class="ui-stage" src="stages/seed.svg" alt="Seed planted"></span>
               <span class="t-label-m" data-stage-label aria-live="polite">Seed planted</span>
             </div>
           </div>
@@ -1053,7 +1053,7 @@
           </header>
           <div class="g-demo__stage">
             <div class="g-row" style="flex-direction:column;gap:8px">
-              <span class="ui-plant g-plant-lg"><img class="ui-stage" src="stages/health-mature.png" alt="Mature plant"></span>
+              <span class="ui-plant g-plant-lg"><img class="ui-stage" src="stages/mature.svg" alt="Mature plant"></span>
               <span class="t-label-m" data-dormant-label aria-live="polite">Mature plant</span>
             </div>
           </div>
@@ -1190,7 +1190,7 @@
       stage = (stage + 1) % stages.length;
       const [file, name] = stages[stage];
       document.querySelector('#demo-grow [data-stage-label]').textContent = name;
-      await swapStage(growPlant, `stages/health-${file}.png`, name);
+      await swapStage(growPlant, `stages/${file}.svg`, name);
     });
 
     // Dormant

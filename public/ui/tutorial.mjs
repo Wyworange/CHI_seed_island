@@ -68,7 +68,7 @@ export function createTutorial({ targets = {}, steps = TUTORIAL_STEPS, onDone, o
   body.id = `${maskId}-body`;
 
   const stages = el('div', { class: 'ui-tutorial__stages', 'aria-label': 'Plant stages: seed, sprout, young plant, mature plant' },
-    ['seed', 'sprout', 'young', 'mature'].map((s, i) => el('img', { class: 'ui-stage', src: `/ui/stages/${['health', 'sustainability', 'games', 'health'][i]}-${s}.png`, alt: '' })));
+    ['seed', 'sprout', 'young', 'mature'].map(s => el('img', { class: 'ui-stage', src: `/ui/stages/${s}.svg`, alt: '' })));
 
   const element = el('div', { class: `ui-tutorial${contained ? ' ui-tutorial--contained' : ''}`, hidden: true },
     el('div', { class: 'ui-tutorial__dim' }), svg, card, stages);

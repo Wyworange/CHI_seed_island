@@ -15,7 +15,7 @@
 //   catalog.open({ island: 2 });    // from Unlock access at the Games & Play bridge
 //   catalog.update(seeds);
 
-import { el, icon, islandBadgeSrc, stageSrc, islandClass, islandUi, ISLAND_UI } from './islands-ui.mjs';
+import { el, icon, islandBadgeSrc, islandClass, islandUi, ISLAND_UI } from './islands-ui.mjs';
 import { createPanelShell } from './panel.mjs';
 
 const STAGE_WORD = { seed: 'Seed', sprout: 'Sprout', young: 'Young plant', mature: 'Mature', dormant: 'Dormant' };
@@ -35,7 +35,7 @@ function createCard(seed, onAdopt, onView) {
       el('span', { class: 'ui-seed-card__island' }, island.name),
       el('span', { class: 'ui-seed-card__stage' }, STAGE_WORD[seed.stage] ?? seed.stage)),
     el('div', { class: 'ui-seed-card__main' },
-      el('img', { class: 'ui-stage ui-seed-card__thumb', src: stageSrc(seed.island, seed.stage), alt: '' }),
+      el('img', { class: 'ui-stage ui-seed-card__thumb', src: `/ui/stages/${seed.stage}.svg`, alt: '' }),
       el('div', { class: 'ui-seed-card__text' },
         el('h3', { class: 'ui-seed-card__title', id: titleId }, seed.title),
         el('p', { class: 'ui-seed-card__idea' }, seed.idea),

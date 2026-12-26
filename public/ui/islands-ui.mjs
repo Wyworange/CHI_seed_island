@@ -18,8 +18,6 @@ export function islandUi(id) {
 export const islandClass = id => 'ui-island-' + islandUi(id).key;
 
 /** Shared island badge image path. */
-/** A picture of the plant itself, in the colour and shape of the island its idea came from. */
-export const stageSrc = (id, stage) => `/ui/stages/${(ISLAND_UI[id] ?? ISLAND_UI[0]).key}-${stage}.png`;
 export const islandBadgeSrc = id => `/ui/badges/${islandUi(id).key}.svg`;
 
 /** Small DOM helper used by the UI modules: el('span', { class: 'x' }, 'text'). */
