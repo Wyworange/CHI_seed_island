@@ -8,7 +8,8 @@ import { createPlantedTrees } from './planted-trees.mjs';
 import { createPortals } from './world/portal.js';
 import { sea, sky, SKY, cloudTint } from './world/sea-sky.js';
 import { U, glowTexture, paint } from './world/paint.js';
-import { ideaPlant } from './world/energy.js';
+import { ideaPlant, uN } from './world/energy.js';
+import { nightNow } from './world/night.js';
 import { IDS, PLACES } from './world/layout.js';
 
 const C = hex => new THREE.Color(hex), clamp = THREE.MathUtils.clamp;
@@ -21,6 +22,15 @@ const AIR = {
   verdant: { sky: ['#2f8fb5', '#9fdccf', '#f1f8d8'], fog: '#cfeadb', cloud: '#fbfff0', sun: [-15, 15, 5], focus: [0, 1, 0, 1] },
   pinwheel: { sky: ['#2c3f9a', '#8f8fd8', '#ffc49a'], fog: '#c3a9cf', cloud: '#ffd9c4', sun: [-14, 8.5, 8], focus: [0, 0, 1, 1] },
 };
+/* The same places after dark. Each keeps its own hue, so an island is still known by its colour. */
+const NIGHT = {
+  map: { sky: ['#0a1238', '#1b2f66', '#33548c'], fog: '#1d3263', cloud: '#3a5590' },
+  cover: { sky: ['#0a1238', '#1f3370', '#4a5f9c'], fog: '#223a6e', cloud: '#42598f' },
+  spiral: { sky: ['#131238', '#3a2f68', '#7a4f7e'], fog: '#3a3364', cloud: '#5d4b80' },
+  verdant: { sky: ['#071a38', '#12405e', '#2a6f78'], fog: '#17405a', cloud: '#2f6274' },
+  pinwheel: { sky: ['#0b0d3a', '#28277a', '#5a48a4'], fog: '#282a68', cloud: '#4a4490' },
+};
+for (const night of Object.values(NIGHT)) Object.assign(night, { sky: night.sky.map(C), fog: C(night.fog), cloud: C(night.cloud) });
 for (const air of Object.values(AIR)) {
   Object.assign(air, { sky: air.sky.map(C), fog: C(air.fog), cloud: C(air.cloud),
     sun: new THREE.Vector3(...air.sun).normalize(), focus: new THREE.Vector4(...air.focus) });
@@ -118,8 +128,15 @@ export function createIslandRenderer({ treePreview = false, nativePlants = false
     blend = instant || air === null ? 1 : 0;
     air = name;
   }
+  const goal = { sky: [C(0), C(0), C(0)], fog: C(0), cloud: C(0), focus: null };
+  let nightRead = -Infinity;
   function updateAir(delta) {
-    const goal = AIR[air];
+    const day = AIR[air], dark = NIGHT[air];
+    if (Math.abs(elapsed - nightRead) > 20 || nightRead === -Infinity) { uN.value = nightNow(); nightRead = elapsed; }
+    goal.sky.forEach((color, index) => color.lerpColors(day.sky[index], dark.sky[index], uN.value));
+    goal.fog.lerpColors(day.fog, dark.fog, uN.value);
+    goal.cloud.lerpColors(day.cloud, dark.cloud, uN.value);
+    goal.focus = day.focus;
     blend = Math.min(1, blend + delta / 2.6);
     const k = blend * blend * (3 - 2 * blend);
     now.sky.forEach((color, index) => color.lerpColors(from.sky[index], goal.sky[index], k));

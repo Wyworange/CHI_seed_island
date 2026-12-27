@@ -3,6 +3,7 @@ import * as THREE from '../three.module.min.js';
 import {block,put} from './blocks.js';
 import {PLACES} from './layout.js';
 import {U,SEA,rng} from './paint.js';
+import {uN} from './energy.js';
 const C=h=>new THREE.Color(h);
 /* ---------- Sea ---------- */
 function shoreTexture(lands){ // distance to every shore, so foam and shallows follow the coast
@@ -47,9 +48,16 @@ export function sea(root,lands){
 export const SKY={uA:{value:C('#2f78c0')},uB:{value:C('#9fd0e6')},uC:{value:C('#e6f3f0')}};
 export const cloudTint={value:C('#ffffff')};
 export function sky(root){
-  const s=new THREE.Mesh(new THREE.SphereGeometry(180,32,20),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{...SKY},
+  const s=new THREE.Mesh(new THREE.SphereGeometry(180,32,20),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{...SKY,uNight:uN},
     vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec3 d;uniform vec3 uA,uB,uC;void main(){float h=normalize(d).y;vec3 c=mix(uC,uB,smoothstep(.0,.16,h));c=mix(c,uA,smoothstep(.12,.62,h));gl_FragColor=vec4(c,1.);
+    fragmentShader:`varying vec3 d;uniform vec3 uA,uB,uC;uniform float uNight;uint hs(uint n){n=(n<<13U)^n;return n*(n*n*15731U+789221U)+1376312589U;}
+    void main(){vec3 D=normalize(d);float h=D.y;vec3 c=mix(uC,uB,smoothstep(.0,.16,h));c=mix(c,uA,smoothstep(.12,.62,h));
+    if(uNight>.01&&h>.02){ // a few square stars, cut like everything else
+      vec3 a=abs(D);float m=max(a.x,max(a.y,a.z));vec2 q=(m==a.y?D.xz:m==a.x?D.zy:D.xy)/m*24.;float face=m==a.y?0.:m==a.x?(D.x>0.?1.:2.):(D.z>0.?3.:4.);
+      vec2 i=floor(q);uint n=hs(uint(int(i.x)+64)+uint(int(i.y)+64)*137U+uint(face)*20011U);float r=float(n&1023U)/1023.;
+      if(r>.80){vec2 o=vec2(float((n>>10)&255U),float((n>>18)&255U))/255.*.7+.15,e=abs(fract(q)-o);float size=.030+.045*smoothstep(.93,1.,r);
+        c+=vec3(.62,.74,.95)*step(max(e.x,e.y),size)*(.35+.65*fract(r*37.))*uNight*smoothstep(.02,.22,h);}}
+    gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
     }`}));s.renderOrder=-2;root.add(s);
   const g=new THREE.Group();root.add(g);const r=rng(6),p=[],n=[],q=[];

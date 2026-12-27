@@ -23,6 +23,10 @@ This portfolio version replaces the look of the three islands, the bridges and t
 ## One rule changed
 - A plant matures only when people from at least two fields have cared for it. In the team version one field was enough. `growthStage` in `garden.mjs`; the plant panel says so in its existing small line.
 
+## Night
+- After sunset on the visitor's own clock the islands go dark (dusk 17:30 to 19:00, dawn 5:30 to 7:00). `world/night.js`. Hold it with `?sky=night` or `?sky=day`.
+- What stays bright is what people planted, so ideas on the other islands can be seen across the water. No rule changes at night.
+
 ## Files (`public/island-kit/world/`)
 | File | Holds |
 | --- | --- |
