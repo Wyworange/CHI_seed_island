@@ -16,6 +16,7 @@ const S = islandScale;
 /* Each island has its own hour: early morning, forenoon, late afternoon. */
 const AIR = {
   map: { sky: ['#3a86c8', '#a4d6e8', '#e9f5f1'], fog: '#cfe8ec', cloud: '#ffffff', sun: [-13, 17, 11], focus: [0, 0, 0, 0] },
+  cover: { sky: ['#4a9ad8', '#a9dcec', '#ffeed8'], fog: '#d6ecec', cloud: '#fffaf2', sun: [-13, 13, 12], focus: [0, 0, 0, 0] },
   spiral: { sky: ['#6fb2de', '#c4e2ee', '#ffeadb'], fog: '#e2eeee', cloud: '#fff6ef', sun: [-12, 14, 13], focus: [1, 0, 0, 1] },
   verdant: { sky: ['#2f8fb5', '#9fdccf', '#f1f8d8'], fog: '#cfeadb', cloud: '#fbfff0', sun: [-15, 15, 5], focus: [0, 1, 0, 1] },
   pinwheel: { sky: ['#2c3f9a', '#8f8fd8', '#ffc49a'], fog: '#c3a9cf', cloud: '#ffd9c4', sun: [-14, 8.5, 8], focus: [0, 0, 1, 1] },
@@ -131,7 +132,7 @@ export function createIslandRenderer({ treePreview = false, nativePlants = false
   function updateShadow(force) {
     if (shadowFor === air && !force) return;
     shadowFor = air;
-    const whole = air === 'map', reach = whole ? 32 : 14;
+    const whole = air === 'map' || air === 'cover', reach = whole ? 32 : 14;
     const [x, y, z] = whole ? [0, 0, -1] : PLACES[air].pos;
     const camera = sun.shadow.camera;
     camera.left = camera.bottom = -reach; camera.right = camera.top = reach; camera.near = 1; camera.far = 90;
@@ -162,10 +163,10 @@ export function createIslandRenderer({ treePreview = false, nativePlants = false
     elapsed += reducedMotion?.matches ? 0 : delta;
     U.uTime.value = elapsed;
     updateAir(delta);
-    U.uFogD.value = camera === overview ? .0014 : .0042;
+    U.uFogD.value = camera === overview ? .0014 : air === 'cover' ? .0032 : .0042;
     clouds.visible = camera === perspective;
     clouds.rotation.y = elapsed * .0016;
-    for (const [id, model] of models.entries()) if (camera === overview || id === viewIsland || blend < 1 || (last * .06 | 0) % 3 === id) model.update(elapsed);
+    for (const [id, model] of models.entries()) if (camera === overview || air === 'cover' || id === viewIsland || blend < 1 || (last * .06 | 0) % 3 === id) model.update(elapsed);
     portals.update(elapsed, delta, portal);
     updateShadow(trees.takeChanged());
     renderer.render(scene, camera);
@@ -214,7 +215,7 @@ export function createIslandRenderer({ treePreview = false, nativePlants = false
       }
     },
     metrics() {
-      return frameMs ? { view: air === 'map' ? 'World View' : 'Player View', calls: renderer.info.render.calls,
+      return frameMs ? { view: air === 'map' || air === 'cover' ? 'World View' : 'Player View', calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles, ms: frameMs } : null;
     },
     blocksPlantedMovement(island, plant, ...motion) { return trees.blocksPlanted(island, plant, ...motion); },
@@ -251,6 +252,26 @@ export function createIslandRenderer({ treePreview = false, nativePlants = false
       showSeed(seed, island, origin, height * renderer.getPixelRatio());
       const walker = portal?.walker && { to: portal.walker.to, x: perspective.position.x, z: perspective.position.z };
       draw(canvas, width, height, perspective, { island, dest: portal?.dest, opening: portal?.opening, touch: portal?.touch, walker });
+    },
+    /** The opening picture: all three islands from low over the water, drifting slowly. `middle` is the centre of the
+        part of the canvas that no panel covers. */
+    cover(canvas, { width, height, middle = width / 2 }) {
+      setAir('cover', true);
+      const open = Math.min(middle, width - middle) * 2, narrow = open / height;
+      const sway = Math.sin(elapsed * .07) * .10, back = Math.max(1, 1.78 / narrow), distance = 43 * back;
+      const target = [1.2, 3.1, -4.5];
+      perspective.position.set(target[0] + Math.sin(-.05 + sway) * distance, 5.4 * back + Math.sin(elapsed * .11) * .35, target[2] + Math.cos(-.05 + sway) * distance);
+      perspective.fov = 38;
+      perspective.aspect = width / height;
+      perspective.lookAt(...target);
+      perspective.setViewOffset(width, height, width / 2 - middle, 0, width, height);
+      perspective.updateMatrixWorld();
+      perspective.getWorldDirection(cameraForward);
+      showSeed(null);
+      drawGarden(null, [0, 0, 0], [], height * renderer.getPixelRatio());
+      trees.lightFrom(0, 0);
+      draw(canvas, width, height, perspective, {});
+      perspective.clearViewOffset();
     },
     /** One island on its own, seen from outside. Used by Island Studio. */
     orbit(canvas, { island, target, yaw, pitch, distance, width, height, fov = 40 }) {

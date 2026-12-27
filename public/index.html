@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="A shared research garden on three floating islands.">
+  <meta name="description" content="A shared research garden on three islands.">
   <title>CHI Islands</title>
   <link rel="icon" href="/ui/app-icon/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/ui/app-icon/favicon-32.png" sizes="32x32" type="image/png">
@@ -14,6 +14,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta property="og:title" content="CHI Islands">
+  <meta property="og:description" content="A shared research garden on three islands.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://chiseedisland-production.up.railway.app/">
+  <meta property="og:image" content="https://chiseedisland-production.up.railway.app/ui/cover/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/ui/cover/islands.jpg" as="image">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/ui/tokens.css">
   <link rel="stylesheet" href="/ui/components.css">
@@ -50,7 +57,7 @@
     <p id="planting-tip" class="planting-tip instruction-glass" role="status" hidden></p>
     <p class="message instruction-glass" id="message" role="status"></p>
   </main>
-  <section id="world-view" class="world-view" aria-label="World View" hidden>
+  <section id="world-view" class="world-view is-onboarding" aria-label="World View">
     <button type="button" id="toggle-dashboard" data-art="bridges" class="ui-icon-btn catalog-button round-button dashboard-button" aria-label="Island Access" title="Bridges" aria-expanded="false">
       <svg class="hud-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
         <path d="M3 15h18M7 5v14M17 5v14M3 10a5 5 0 0 0 4-5c1 4 2.8 6 5 6s4-2 5-6a5 5 0 0 0 4 5M10 10v5m4-5v5"/>

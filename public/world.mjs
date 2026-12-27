@@ -46,6 +46,12 @@ export function createWorld(canvas, artwork, homeButton, enterHome, islandRender
     const panel=home===null?[...document.querySelectorAll('.ui-onboard__panel')].find(item=>item.offsetParent)?.getBoundingClientRect().right??0:0;
     const inset=panel<width*.72?panel:0, middle=inset+(width-inset)/2;
     const scale=islandRenderer?Math.min((width-inset)/6.6,height/4.4):Math.min(width/8,height/5.6);
+    // Before a visitor has a home, this is the cover. Without WebGL the same view shows as a picture (style.css).
+    if(home===null){
+      ctx.clearRect(0,0,width,height);
+      islandRenderer?.cover(canvas,{width,height,middle});
+      return;
+    }
     if(islandRenderer){
       ctx.clearRect(0,0,width,height);
       islandRenderer.world(canvas,{width,height,yaw,pitch,scale,middle},artwork);

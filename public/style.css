@@ -64,6 +64,7 @@ canvas.over-plant{cursor:pointer}
 .island-name{position:absolute;top:1.15rem;left:50%;transform:translateX(-50%);max-width:62%;text-align:center;color:#fff9ec;background:#213b3dda;padding:.35rem .75rem;border-radius:1rem;pointer-events:none}
 .island-name:empty{display:none}
 .world-view{position:fixed;inset:0;overflow:hidden;background:#172b37;color:#f8f2df;z-index:3}
+.world-view.is-onboarding{background:#5aa3c6 url(/ui/cover/islands.jpg) 50% 50%/cover}.world-view.is-onboarding .island-renderer{background:none}
 .world-view canvas{width:100%;height:100%;min-height:0}
 .world-dashboard{position:absolute;inset:0 0 0 auto;width:min(340px,calc(100% - 4.5rem));overflow:auto;overscroll-behavior:contain;padding:max(5rem,calc(env(safe-area-inset-top) + 4.25rem)) max(1.4rem,env(safe-area-inset-right)) max(1.4rem,env(safe-area-inset-bottom)) 1.4rem;background:#192f39;border-left:1px solid #ffffff30;visibility:hidden;transform:translateX(100%);transition:transform .26s ease,visibility 0s linear .26s}
 .world-dashboard.is-open{visibility:visible;transform:translateX(0);transition-delay:0s}

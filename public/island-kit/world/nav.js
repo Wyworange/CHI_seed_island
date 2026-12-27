@@ -35,10 +35,14 @@ export function createNav({solids,sea},start){
   // Is the floor at height y, here, part of the reachable ground?
   function reachable(x,z,y){for(const [a,b] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]])for(const h of levels(x+a*CELL,z+b*CELL))if(Math.abs(h-y)<.34)return true;return false}
   function ground(x,z,r=.02){let y=-Infinity;for(const b of near(x,z))if(b.y1>y&&b.y1>sea&&gap(b,x,z)<=r&&reachable(x,z,b.y1)&&!hits(x,z,b.y1,{r:.03}))y=b.y1;return y}
-  // An idea needs open sky, flat uncluttered ground and a little room around it.
-  function plantable(x,z){const b=topBlock(x,z);if(!b||b.kind!=='ground'||gap(b,x,z)>-.06||!reachable(x,z,b.y1))return false;return !hits(x,z,b.y1,{r:.20,skin:.12,height:1.4})&&levels(x,z).length>0}
+  // An idea needs open sky and flat, uncluttered ground under it. Seams between two level blocks are fine.
+  const around=[[0,0],[.15,0],[-.15,0],[0,.15],[0,-.15]];
+  function openGround(x,z,y){for(const [a,b] of around){let best=null;for(const q of near(x+a,z+b))if(q.y1>sea&&(!best||q.y1>best.y1)&&gap(q,x+a,z+b)<=.05)best=q;if(!best||best.kind!=='ground'||Math.abs(best.y1-y)>.07)return false}return true}
+  function plantable(x,z){const y=top(x,z,Infinity,.05);if(!Number.isFinite(y)||!openGround(x,z,y)||!reachable(x,z,y))return false;return !hits(x,z,y,{r:.16,skin:.12,height:1.2})}
+  // Every open planting spot on a fine grid, worked out once.
+  let open;const openPoints=()=>open??=survey().nodes.filter(n=>plantable(n.x,n.z)&&Math.abs(top(n.x,n.z,Infinity,.05)-n.y)<.08).map(n=>[n.x,n.z,n.y]);
   function ray(o,d,far){ // distance along the ray to the first block, or Infinity
     let t=0;const step=.12;while(t<far){const x=o[0]+d[0]*t,y=o[1]+d[1]*t,z=o[2]+d[2]*t;for(const b of near(x,z))if(y>b.y0&&y<b.y1&&gap(b,x,z)<-.02)return t;t+=step}return Infinity}
   const hull=(()=>{const P=solids.filter(b=>b.y1>sea).map(b=>[b.x,b.z]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),c=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),half=L=>{const h=[];for(const p of L){while(h.length>1&&c(h.at(-2),h.at(-1),p)<=0)h.pop();h.push(p)}h.pop();return h};return [...half(P),...half([...P].reverse())]})();
-  return {sea,top,hits,ground,plantable,reachable,ray,survey,levels,boundary:()=>hull.map(p=>p.slice())};
+  return {sea,openPoints,top,hits,ground,plantable,reachable,ray,survey,levels,boundary:()=>hull.map(p=>p.slice())};
 }

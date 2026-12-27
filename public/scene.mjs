@@ -587,32 +587,90 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
     return [x+Math.sin(yaw)*forwardOffset,releaseHeight,z-Math.cos(yaw)*forwardOffset];
   }
 
-  function tapTrajectory(){
-    const reach=.56;
-    const releaseHeight=eye-.23;
-    const forwardX=Math.sin(yaw), forwardZ=-Math.cos(yaw);
+  /* The seed goes where the visitor taps, and settles on the nearest open ground. A tap on the sky, the sea or a wall
+     still plants: only an island with no free ground in reach can refuse. */
+  const throwReach=9, throwNear=1.15;
+  function aimPoint(px,py){
+    const {width,height}=canvas.getBoundingClientRect(), focal=focalLength(width,height)||1;
+    const side=(px-width/2)/focal, lift=(height/2-py)/focal, ahead=Math.cos(pitch)-lift*Math.sin(pitch);
+    const dir=[Math.sin(yaw)*ahead+Math.cos(yaw)*side,Math.sin(pitch)+lift*Math.cos(pitch),-Math.cos(yaw)*ahead+Math.sin(yaw)*side];
+    const length=Math.hypot(...dir), unit=dir.map(value=>value/length), flat=Math.max(.05,Math.hypot(unit[0],unit[2]));
+    const hit=model.rayDistance([x,eye,z],unit,throwReach);
+    // Nothing solid there: aim a comfortable step ahead in that direction.
+    const distance=Number.isFinite(hit)?Math.max(throwNear,hit*flat):tapRange;
+    return [x+unit[0]/flat*distance,z+unit[2]/flat*distance,Number.isFinite(hit)?eye+unit[1]*hit:feet];
+  }
+
+  function throwTo(landingX,landingZ,height,flightTime){
+    const dx=landingX-x, dz=landingZ-z, distance=Math.max(.01,Math.hypot(dx,dz));
+    const reach=Math.min(.45,distance*.4), releaseHeight=eye-.23;
+    const from=[x+dx/distance*reach,releaseHeight,z+dz/distance*reach];
+    const lift=(height+seedRadius-releaseHeight)/flightTime+gravity*flightTime/2;
+    return predictThrow(from,dx/distance*(distance-reach)/flightTime,lift,dz/distance*(distance-reach)/flightTime,flightTime);
+  }
+
+  function tapTrajectory(px,py){
+    if(!model)return forwardThrow();
+    const [aimX,aimZ,aimY]=aimPoint(px,py), room=.55*islandScale;
+    const spots=[];
+    for(const [sx,sz,sy] of model.openGround()){
+      const away=Math.hypot(sx-x,sz-z);
+      if(away<throwNear||away>throwReach||sy-feet>3||feet-sy>7)continue;
+      if(plants.some(plant=>Math.hypot(plant.x-sx,plant.z-sz)<room))continue;
+      const behind=(sx-x)*Math.sin(yaw)-(sz-z)*Math.cos(yaw)<away*.35 ? 4 : 0; // prefer ground one can see
+      spots.push({sx,sz,sy,cost:Math.hypot(sx-aimX,sz-aimZ)+Math.abs(sy-aimY)*.8+behind});
+    }
+    spots.sort((a,b)=>a.cost-b.cost);
+    if(!spots.length)return forwardThrow();
+    // Ground hidden behind a pillar or a wall comes after ground in plain sight a little further off.
+    for(const spot of spots.slice(0,40)){
+      const to=[spot.sx-x,spot.sy+.12-eye,spot.sz-z], far=Math.hypot(...to);
+      if(model.rayDistance([x,eye,z],to.map(value=>value/far),far)<far-.15)spot.cost+=2.5;
+    }
+    spots.sort((a,b)=>a.cost-b.cost);
+    let arc=null;
+    for(const {sx,sz,sy} of spots.slice(0,24)){
+      const base=.52+Math.hypot(sx-x,sz-z)*.075;
+      for(const time of [base,base+.3]){
+        const tried=throwTo(sx,sz,sy,time);
+        if(tried.result==='planted'&&Math.hypot(tried.landing.x-sx,tried.landing.z-sz)<.3){arc=tried;break;}
+      }
+      if(arc)break;
+    }
+    if(!arc){ // everything near the aim is behind something: let the seed sail over it
+      const {sx,sz,sy}=spots[0];
+      arc=throwTo(sx,sz,sy,1.15);
+      arc={...arc,duration:1.15,result:'planted',landing:{x:sx,z:sz},impact:[sx,sy,sz],normal:[0,1,0]};
+    }
+    return arc;
+  }
+
+  // Where the ready seed would land right now, for the marker under the pointer.
+  let aimed=null;
+  function aimedLanding(){
+    if(!model||!throwing||flight||useSlingshot)return null;
+    const now=performance.now(), at=cursor??{x:width/2,y:height*.6};
+    if(!aimed||now-aimed.time>110)aimed={time:now,arc:tapTrajectory(at.x,at.y)};
+    return aimed.arc;
+  }
+
+  // Without the 3D islands: a fixed distance straight ahead, as before.
+  function forwardThrow(){
+    const reach=.56, releaseHeight=eye-.23, forwardX=Math.sin(yaw), forwardZ=-Math.cos(yaw);
     const speed=(tapRange-reach)/tapFlightTime;
     const ground=model?.floorHeight(x+forwardX*tapRange,z+forwardZ*tapRange,feet+1.6);
     const targetHeight=model?(Number.isFinite(ground)?ground:feet):0;
     const lift=(targetHeight+seedRadius-releaseHeight)/tapFlightTime+gravity*tapFlightTime/2;
-    const arc=predictThrow([x+forwardX*reach,releaseHeight,z+forwardZ*reach],
-      forwardX*speed,lift,forwardZ*speed,true);
-    const {width,height}=canvas.getBoundingClientRect();
-    const halfView=Math.atan2(Math.max(1,height*.5-24),focalLength(width,height));
-    const angles=arc.samples.map(({position:[px,py,pz]})=>Math.atan2(py-eye,
-      (px-x)*forwardX+(pz-z)*forwardZ));
-    const low=Math.min(...angles), high=Math.max(...angles);
-    pitch=high-low<=2*halfView?clamp(pitch,high-halfView,low+halfView):(low+high)/2;
-    return arc;
+    return predictThrow([x+forwardX*reach,releaseHeight,z+forwardZ*reach],forwardX*speed,lift,forwardZ*speed,tapFlightTime);
   }
 
-  function predictThrow([fromX,releaseHeight,fromZ],vx,lift,vz,stopAtGround=false){
+  function predictThrow([fromX,releaseHeight,fromZ],vx,lift,vz,stopAfter=0){
     const point=t=>[fromX+vx*t,releaseHeight+lift*t-gravity*t*t/2,fromZ+vz*t];
     const timeToHeight=y=>(lift+Math.sqrt(Math.max(0,lift*lift+2*gravity*(releaseHeight-y))))/gravity;
     const groundTime=timeToHeight(seedRadius);
     const [tx,,tz]=point(groundTime);
     const hitsGround=onIsland(tx,tz);
-    const limit=model?(stopAtGround?tapFlightTime:timeToHeight(-2)):hitsGround||stopAtGround?groundTime:timeToHeight(-3.6);
+    const limit=model?(stopAfter?stopAfter+.12:timeToHeight(-2)):hitsGround||stopAfter?groundTime:timeToHeight(-3.6);
 
     // Sweep between consecutive prediction samples so thin features still register a hit.
     const samples=[{time:0,position:point(0)}];
@@ -1262,7 +1320,8 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
       const plant = !throwing && !flight && (plantAt(width / 2, height / 2) ||
         plantHits.findLast(hit => hit.left < width * .55 && hit.right > width * .45 &&
           hit.top < height * .69 && hit.bottom > height * .38));
-      const projectedLanding = flight?.impact && view(flight.impact);
+      const target = flight ?? aimedLanding();
+      const projectedLanding = target?.impact && view(target.impact);
       const plantLanding = projectedLanding?.[2] > near ? screen(projectedLanding) : null;
       const bridge = bridges.map(({path}) => path.endpoints.find(end => end.island === currentIsland))
         .filter(Boolean).map(end => view([end.x,end.y,end.z]))
@@ -1271,7 +1330,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
       ideaBounds=onFrame({
         width, height, plant,
         bridge: bridge && { x: bridge[0], y: bridge[1] },
-        landing: plantLanding && { x: plantLanding[0], y: plantLanding[1], valid: flight.result === 'planted' },
+        landing: plantLanding && { x: plantLanding[0], y: plantLanding[1], valid: target.result === 'planted' },
       });
     }
     if(treeTagsEnabled)drawTreeTags(view,screen,now,ideaBounds);
@@ -1558,7 +1617,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
     const {x,y}=pointerPosition(event);
     if(throwing){
       if(!useSlingshot && onThrowRequest()){
-        flight={...tapTrajectory(),start:performance.now(),throwX:x,throwZ:z,throwYaw:yaw};
+        flight={...tapTrajectory(x,y),start:performance.now(),throwX:x,throwZ:z,throwYaw:yaw};
         setThrowMode(false);
       }
       return;

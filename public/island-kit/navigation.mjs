@@ -25,6 +25,7 @@ export function islandModel(id) {
   const toLocal = (x, z) => [(x * cos - z * sin) / islandScale, (x * sin + z * cos) / islandScale];
   const up = value => value * islandScale, down = value => value / islandScale;
 
+  let openGround;
   const model = {
     id, group: land.group, land, localToIsland, toLocal,
     seaLevel: up(nav.sea),
@@ -56,6 +57,8 @@ export function islandModel(id) {
       const [lx, lz] = toLocal(x, z);
       return up(nav.ray([lx, down(y), lz], [dx * cos - dz * sin, dy, dx * sin + dz * cos], down(far)));
     },
+    /** Every open planting spot, in the game's units: [x, z, height]. */
+    openGround() { return openGround ??= nav.openPoints().map(([x, z, y]) => [...localToIsland(x, z), up(y)]); },
     /** Open planting spots, spread out, in a fixed order. */
     openSpots(spacing = 2) {
       const spots = [];

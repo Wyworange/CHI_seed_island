@@ -258,7 +258,7 @@ async function plant(req, res, player) {
     return json(res,403,{error:'Return to your home island to plant.'});
   }
   if (!canPlantOnIsland(island,x*islandScale,z*islandScale)) {
-    return json(res,400,{error:'Aim at open grass.'});
+    return json(res,400,{error:'Aim at open ground.'});
   }
   const adopt=field('adopt');
   const title=field('title'),idea=field('idea'),question=field('question');
@@ -305,10 +305,10 @@ export async function handleRequest(req, res) {
       res.writeHead(302, {Location:'/workbench', 'Cache-Control':'no-store'});
       return res.end();
     }
-    if (!vercelPreview && req.method === 'GET' && /^\/ui\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(css|mjs|html|svg|png|woff2|webmanifest|ico)$/i.test(path)) {
+    if (!vercelPreview && req.method === 'GET' && /^\/ui\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(css|mjs|html|svg|png|jpg|woff2|webmanifest|ico)$/i.test(path)) {
       const types = {
         css: 'text/css; charset=utf-8', mjs: 'text/javascript; charset=utf-8',
-        html: 'text/html; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2',
+        html: 'text/html; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', woff2: 'font/woff2',
         webmanifest: 'application/manifest+json; charset=utf-8', ico: 'image/x-icon',
       };
       const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
