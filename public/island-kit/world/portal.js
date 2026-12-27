@@ -12,7 +12,7 @@ const SURF={vert:`varying vec2 p;uniform vec2 uAt;uniform float uT,uOpen;
 float roll(float r,float t){float ring=exp(-pow((r-t*1.9)*3.2,2.))*exp(-t*.55);float after=sin(r*8.5-t*5.2)*exp(-r*.35)*smoothstep(.45,1.3,t)*exp(-max(0.,t-1.3)*.30);return ring*1.1+after*.42;}
 void main(){p=position.xy;vec3 q=position;q.z+=roll(length(p-uAt),uT)*.13*step(0.,uT);gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
 frag:`varying vec2 p;uniform vec2 uAt;uniform float uT,uOpen,uTime,uKind;uniform vec3 uHue,uHot;
-float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float h21(vec2 p){uvec2 q=uvec2(ivec2(p))*uvec2(1597334677u,3812015801u);return float((q.x^q.y)*1597334677u)/4294967295.;} // whole numbers: neighbouring cells always agree, so no seams
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float inside(vec2 p){ // distance to the frame, positive inside, one outline per island
   if(uKind<.5){float w=.80*(1.-smoothstep(1.2,2.75,p.y)*.98);return min(w-abs(p.x),p.y+.05);}
