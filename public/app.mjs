@@ -521,6 +521,7 @@ function plantDetail(plant) {
     water: { count: plant.likes, goal: water },
     nutrients: { count: plant.commentCount, goal: nutrients },
     contributors: { count: plant.participantCount, goal: contributors },
+    needsField: plant.growth >= 2 && plant.growth < 4 && plant.fieldCount < 2,
     likes: plant.likes, following: Boolean(plant.following), watered: plant.watered, mine: plant.mine,
     canWater: live && !plant.mine && !plant.watered,
     paperUrl: plant.hasArticle ? apiPath('/api/plants/' + plant.id + '/article') : null,

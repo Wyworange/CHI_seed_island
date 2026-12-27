@@ -78,7 +78,7 @@ Scenery plants on the islands must not be confused with idea plants. Remove scen
 ## Plant growth and shared discussion
 
 - Residents can nourish plants on their home island. A like waters a plant, and a comment fertilizes it.
-- A seed can grow into a mature plant through participation on its home island alone.
+- A seed can grow into a young plant on its home island alone. To mature, it needs contributors from at least two fields (portfolio version, December 26, 2026). Visiting and adopting are the ways another field joins.
 - Planting the same seed on multiple islands creates multiple locations for one shared plant. Comments, likes, contributors, and growth are synchronized across those locations, and residents can see contributions from every participating island.
 - When a growing or mature plant is adopted, the new island receives its current growth and shared discussion. Suggested catalog copy: “This idea is already growing. Bring its current tree and shared conversation to your island.”
 - Each tree trunk shows its original island’s icon.
@@ -93,7 +93,7 @@ Use the plant models from the modeling brief: a planted seed, then three main st
 | Seed planted | 0 | 0 | Seed submitted |
 | Sprout | 1 | 0 | One person other than the creator participates |
 | Young plant | 2 | 2 | At least two contributors overall |
-| Mature plant | 6 | 8 | At least four contributors, including two people who have replied to someone else |
+| Mature plant | 6 | 8 | At least four contributors from at least two fields, including two people who have replied to someone else |
 
 Each like gives one water, and each comment or reply gives one nutrient. Count distinct residents across all plantings when applying the participation requirements. Each resident can like a plant once, and edits add nothing.
 

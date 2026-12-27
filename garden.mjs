@@ -3,8 +3,9 @@ import { createNotifications } from './notifications.mjs';
 import { createIslandAccess } from './island-access.mjs';
 import { islands } from './public/islands.mjs';
 
-function growthStage({likes,commentCount,participantCount,replyParticipantCount,otherParticipated}) {
-  if (likes>=6 && commentCount>=8 && participantCount>=4 && replyParticipantCount>=2) return 4;
+// Maturing takes people from at least two fields. An idea that only its own island cares for stays a young plant.
+export function growthStage({likes,commentCount,participantCount,replyParticipantCount,fieldCount,otherParticipated}) {
+  if (likes>=6 && commentCount>=8 && participantCount>=4 && replyParticipantCount>=2 && fieldCount>=2) return 4;
   if (likes>=2 && commentCount>=2 && participantCount>=2) return 2;
   return likes>=1 && otherParticipated ? 1 : 0;
 }
@@ -185,6 +186,7 @@ export function createGarden(db, { workbenchPlayer = null, workbenchLocked = () 
       const repliers=new Set(card.comments.filter(item=>item.repliesToAnother).map(item=>item.resident));
       card.participantCount=residents.size;
       card.replyParticipantCount=repliers.size;
+      card.fieldCount=new Set(card.contributors.map(item=>item.island)).size;
       card.growth=growthStage({...card,otherParticipated:card.contributors.some(item=>item.player!==card.owner)});
       const inactiveDays=(now-card.lastActivity)/day;
       card.dormant=inactiveDays>=15;

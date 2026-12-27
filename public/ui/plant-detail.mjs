@@ -118,6 +118,7 @@ export function createPlantDetail({ onWater, onFollow, onPost, onClose, containe
     const on = plant.plantedOn ?? [plant.island];
     stageMeta.textContent = plant.dormant
       ? 'One like or comment revives it'
+      : plant.needsField ? 'Someone from another field has to join before it matures'
       : `Planted on ${on.length} ${on.length === 1 ? 'island' : 'islands'} · ${on.map(id => islandUi(id).short ?? islandUi(id).name).join(', ')}`;
     idea.textContent = plant.idea ?? '';
     idea.hidden = !plant.idea;

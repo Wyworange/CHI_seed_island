@@ -1,6 +1,6 @@
 # World redesign
 
-This portfolio version replaces the look of the three islands, the bridges and the idea plants. The game rules, accounts, garden data and UI are the team's.
+This portfolio version replaces the look of the three islands, the bridges and the idea plants. The game rules, accounts, garden data and UI are the team's, with one rule changed (below).
 
 ## Rules
 - Unrealistic on purpose. Three islands, three worlds, in one sea. No island is the main one: each has its own high point.
@@ -19,6 +19,9 @@ This portfolio version replaces the look of the three islands, the bridges and t
 - With access: touch it (tap, or walk into it), a ring of light, then rolling waves, then it opens.
 - Without access: the existing "Bridge locked" prompt. The portal does not react.
 - Bridges are not permanent. Stones rise under the feet of someone who walked through a portal and sink behind them. This replaces the permanent bridges described in `context.md`.
+
+## One rule changed
+- A plant matures only when people from at least two fields have cared for it. In the team version one field was enough. `growthStage` in `garden.mjs`; the plant panel says so in its existing small line.
 
 ## Files (`public/island-kit/world/`)
 | File | Holds |
